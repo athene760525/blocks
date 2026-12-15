@@ -2,6 +2,7 @@
 'use strict';
 const Views = {};
 const ISWEB = typeof WEB !== 'undefined'; // 學生自學版（沒有伺服器）
+const isRace = (p) => p.grp !== '基礎題' && p.grp !== '延伸練習'; // 比賽題（不含基礎題和延伸練習）
 const S = { me: null, setup: false, bank: null, byId: {}, cls: '' };
 const isT = () => S.me && S.me.role === 'teacher';
 const level = () => localStorage.getItem('level') || (ISWEB ? '國中' : '國小');
@@ -59,7 +60,7 @@ function pathGrid(lv) {
 Views.path = async (el, q) => {
   await loadBank(); const lv = level(), m = pathOf(lv);
   el.innerHTML = h`<div class="page"><div class="h-row"><h1>學習路徑</h1>${levelSeg()}</div><p class="intro">12 個主題由淺到深。每個主題先做入門的幾步，再去挑戰同類型的比賽題。</p>
-  ${Object.entries(m).map(([t, ps]) => { const all = S.bank.problems.filter((p) => p.topic === t && p.level !== (lv === '國小' ? '國中' : '國小')), race = all.filter((p) => p.grp !== '基礎題');
+  ${Object.entries(m).map(([t, ps]) => { const all = S.bank.problems.filter((p) => p.topic === t && p.level !== (lv === '國小' ? '國中' : '國小')), race = all.filter((p) => isRace(p));
     return h`<section class="lane t${topicNo(t)}" id="t${topicNo(t)}"><h2>${topicName(t)}</h2><ol class="steps">${ps.map((p) => h`<li><a href="#/p/${p.pid}">${mark(p.pid)}<small>${p.skill}</small><b>${S.byId[p.pid].title}</b></a></li>`)}
       <li><a class="more" href="#/bank?topic=${topicNo(t)}&grp=race"><small>接著挑戰</small><b>${race.length} 題比賽題</b></a></li></ol></section>`; })}</div>`.s;
   bindLevel($('.page', el), () => Views.path(el, q)); if (q.t) { const x = $('#t' + q.t, el); x && x.scrollIntoView(); }
@@ -69,16 +70,16 @@ Views.path = async (el, q) => {
 Views.bank = async (el, q) => {
   await loadBank(); const ps = S.bank.problems, topics = [...new Set(ps.map((p) => p.topic).filter(Boolean))].sort((a, b) => topicNo(a) - topicNo(b));
   const f = { lv: q.lv || (q.set ? '' : level()), grp: q.grp || '', topic: q.topic || '', stars: q.stars || '', st: q.st || '', set: q.set || '', s: q.s || '' }; let n = 60;
-  const sets = (grp) => [...new Set(ps.filter((p) => grp === 'race' ? p.grp !== '基礎題' : !grp || p.grp === grp).map((p) => p.set_name))];
+  const sets = (grp) => [...new Set(ps.filter((p) => grp === 'race' ? isRace(p) : !grp || p.grp === grp).map((p) => p.set_name))];
   const sel = (k, label, opts) => h`<label>${label}<select data-f="${k}"><option value="">全部</option>${opts.map(([v, t]) => h`<option value="${v}" ${String(f[k]) === String(v) ? 'selected' : ''}>${t}</option>`)}</select></label>`;
   el.innerHTML = h`<div class="page"><h1>題庫</h1><div class="filters"><label class="find">${icon('search')}<input type="search" data-f="s" placeholder="找題目名稱、主題或縣市" value="${f.s}" aria-label="搜尋題目"></label>
-    ${sel('lv', '組別', [['國小', '國小組'], ['國中', '國中組']])}${sel('grp', '類型', [['race', '所有比賽題'], ['全國賽', '全國賽'], ['縣市賽', '縣市賽'], ['基礎題', '基礎題'], ...(ps.some((p) => p.grp === '老師出題') ? [['老師出題', '老師出題']] : [])])}
+    ${sel('lv', '組別', [['國小', '國小組'], ['國中', '國中組']])}${sel('grp', '類型', [['race', '所有比賽題'], ['全國賽', '全國賽'], ['縣市賽', '縣市賽'], ['基礎題', '基礎題'], ...(ps.some((p) => p.grp === '延伸練習') ? [['延伸練習', '延伸練習']] : []), ...(ps.some((p) => p.grp === '老師出題') ? [['老師出題', '老師出題']] : [])])}
     <label>試卷<select data-f="set"></select></label>${sel('topic', '主題', topics.map((t) => [topicNo(t), topicName(t)]))}${sel('stars', '難度', [1, 2, 3, 4].map((x) => [x, '★'.repeat(x)]))}${sel('st', '進度', [['none', '還沒做'], ['try', '練習中'], ['ok', '已通過']])}</div>
     <p class="count" aria-live="polite"></p><ul class="plist"></ul><button class="btn wide" id="more">再顯示 60 題</button></div>`.s;
   const draw = () => {
     const ss = $('[data-f=set]', el); ss.innerHTML = h`<option value="">全部</option>${sets(f.grp).filter((x) => !f.lv || x.includes(f.lv) || !/國[小中]/.test(x)).map((x) => h`<option ${x === f.set ? 'selected' : ''}>${x}</option>`)}`.s; if (!ss.value) f.set = '';
     const kw = f.s.trim().toLowerCase();
-    const r = ps.filter((p) => (!f.lv || p.level === f.lv || p.level === '共同') && (!f.grp || (f.grp === 'race' ? p.grp !== '基礎題' : p.grp === f.grp)) && (!f.set || p.set_name === f.set) && (!f.topic || topicNo(p.topic) === +f.topic || topicNo(p.topic2) === +f.topic) && (!f.stars || p.stars === +f.stars) && (!f.st || (stat(p.id) || 'none') === f.st) && (!kw || (p.title + p.set_name + p.topic + p.skill).toLowerCase().includes(kw)));
+    const r = ps.filter((p) => (!f.lv || p.level === f.lv || p.level === '共同') && (!f.grp || (f.grp === 'race' ? isRace(p) : p.grp === f.grp)) && (!f.set || p.set_name === f.set) && (!f.topic || topicNo(p.topic) === +f.topic || topicNo(p.topic2) === +f.topic) && (!f.stars || p.stars === +f.stars) && (!f.st || (stat(p.id) || 'none') === f.st) && (!kw || (p.title + p.set_name + p.topic + p.skill).toLowerCase().includes(kw)));
     $('.count', el).textContent = `${r.length} 題`; $('#more', el).hidden = r.length <= n;
     $('.plist', el).innerHTML = r.length ? r.slice(0, n).map((p) => h`<li class="t${topicNo(p.topic)}"><a href="#/p/${p.id}">${mark(p.id)}<b>${p.title}${p.hidden ? h` <span class="tag">隱藏中</span>` : ''}</b><span class="tp">${topicName(p.topic)}</span><span class="set">${p.set_name}</span>${starsOf(p.stars)}</a></li>`.s).join('') : empty('沒有符合的題目。試著少選一個條件。').s;
     history.replaceState(null, '', '#/bank?' + new URLSearchParams(Object.entries(f).filter(([, v]) => v)));
@@ -118,13 +119,14 @@ Views.problem = async (el, q, id) => {
       if (S.me) { ({ id } = await api('POST', 'submissions', { problem_id: p.id, style: r.style, xml: r.xml, passed: r.passed, why: r.why.slice(0, 390) })); lastSub = { id, style: r.style, passed: r.passed, total: r.total, created: Math.floor(Date.now() / 1000), status: '', xml: r.xml }; p.subs.unshift(lastSub); if (ok) p.can_solution = true; }
       const s0 = S.bank.status[p.id] || { ok: 0, n: 0 }; S.bank.status[p.id] = { ...s0, best: Math.max(s0.best || 0, Math.floor(r.passed * 100 / r.total)), ok: ok || s0.ok ? 1 : 0, n: s0.n + 1, t: Math.floor(Date.now() / 1000) };
       if (!S.me) localStorage.setItem('guest', JSON.stringify(S.bank.status));
-      pts(); after(r, ok); if (tab === 'fb' || tab === 'ans' || tab === 'ext') show(tab);
+      if (ISWEB) Extra.keep(p, r); pts(); after(r, ok); if (tab === 'fb' || tab === 'ans' || tab === 'ext') show(tab);
     },
   });
   function after(r, ok) {
     const bar = document.createElement('div'); bar.className = 'after ' + (ok ? 'ok' : 'no');
     const peers = S.bank.problems.filter((x) => x.topic === p.topic && x.level === p.level && x.id !== p.id && stat(x.id) !== 'ok'); const nx = peers.sort((a, b) => Math.abs(a.stars - p.stars) - Math.abs(b.stars - p.stars) || Math.abs(a.id - p.id) - Math.abs(b.id - p.id))[0];
     if (ok && ISWEB) bar.innerHTML = h`<b>100 分！${r.total} 組測資都對</b><button class="btn sm primary" data-x="card">成績卡（截圖用）</button><button class="btn sm" data-x="ans">${p.ways > 1 ? `看 ${p.ways} 種解法` : '看解說'}</button><button class="btn sm" data-x="ext">延伸學習</button>${nx ? h`<a class="btn sm" href="#/p/${nx.id}">下一題：${nx.title}</a>` : ''}`.s;
+    else if (ISWEB) bar.innerHTML = h`<b>${Math.floor(r.passed * 100 / r.total)} 分，通過 ${r.passed}／${r.total} 組</b><button class="btn sm" data-x="hint">${icon('bulb')}看提示</button><button class="btn sm" data-x="rep">批改報告（截圖用）</button>${Extra.report(Local.state.rep[p.id])}`.s;
     else bar.innerHTML = h`<b>${ok ? `全部通過！${r.total} 組測資都對` : `${ISWEB ? `${Math.floor(r.passed * 100 / r.total)} 分，` : ''}通過 ${r.passed}／${r.total} 組`}</b>${ok ? h`${p.ways && S.me ? h`<button class="btn sm" data-x="ans">${p.ways > 1 ? `看 ${p.ways} 種解法` : '看解說'}</button>` : ''}${nx ? h`<a class="btn sm primary" href="#/p/${nx.id}">同類型下一題：${nx.title}</a>` : ''}` : h`<button class="btn sm" data-x="hint">${icon('bulb')}看提示</button>`}${S.me && !isT() && !ISWEB ? h`<button class="btn sm" data-x="ask">${icon('ask')}請老師看看</button>` : ''}`.s;
     const o = $('.after', el); o && o.remove(); $('.d-tabs', el).after(bar);
     if (ok && r.style === 'scratch') Ways.desk(r.xml, p.tests).then((d) => {
@@ -132,7 +134,7 @@ Views.problem = async (el, q, id) => {
       x.innerHTML = (d.ok ? h`桌面版 Scratch 也會得到一樣的答案。<button class="linkbtn" data-x="sb3">存成 .sb3</button>` : h`<b>到桌面版會不一樣：</b>第 ${d.i + 1} 組測資，桌面版會說出「${d.got.slice(0, 6).join('、') || '沒有輸出'}」，應該是「${d.want.slice(0, 6).join('、')}」。${d.why}`).s; bar.append(x);
     }, () => {});
   }
-  on(el, 'click', '.after [data-x]', (e, t) => { if (t.dataset.x === 'ask') askTeacher(); else if (t.dataset.x === 'card') busy(t, () => Extra.card(p)); else if (t.dataset.x === 'sb3') Ways.saveSb3(bench.xml(), p.title); else { el.firstElementChild.classList.remove('noside'); show(t.dataset.x); } });
+  on(el, 'click', '.after [data-x]', (e, t) => { if (t.dataset.x === 'ask') askTeacher(); else if (t.dataset.x === 'card') busy(t, () => Extra.card(p)); else if (t.dataset.x === 'rep') busy(t, () => Extra.partial(p)); else if (t.dataset.x === 'sb3') Ways.saveSb3(bench.xml(), p.title); else { el.firstElementChild.classList.remove('noside'); show(t.dataset.x); } });
   async function askTeacher() {
     if (!S.me) return UI.toast('登入後才能請老師看', 'bad');
     if (!CB.count(bench.ws)) return UI.toast('先拼一些積木，老師才知道你想到哪裡', 'bad');
@@ -201,7 +203,7 @@ function showBlocks(title, xml, okText, okFn) {
 
 /* ---------- 測驗 ---------- */
 Views.exams = async (el, q) => {
-  await loadBank(); const lv = level(), sets = {}; S.bank.problems.filter((p) => p.grp !== '基礎題' && (p.level === lv || p.level === '共同')).forEach((p) => (sets[p.set_name] = sets[p.set_name] || []).push(p));
+  await loadBank(); const lv = level(), sets = {}; S.bank.problems.filter((p) => isRace(p) && (p.level === lv || p.level === '共同')).forEach((p) => (sets[p.set_name] = sets[p.set_name] || []).push(p));
   const [d, my] = S.me ? await Promise.all([api('GET', 'exams'), api('GET', 'my')]) : [{ items: [], active: [], now: 0 }, { attempts: [] }];
   el.innerHTML = h`<div class="page"><h1>測驗</h1>${d.active.map((a) => h`<a class="note-bar warn" href="#/exam/${a.id}">${icon('clock')}<span>「${a.title}」${a.deadline > d.now ? '還在計時，點這裡回去作答' : '時間到了，點這裡看成績'}</span></a>`)}
     ${d.items.length ? h`<section><h2>老師派的測驗</h2><ul class="rows">${d.items.map((e) => { const soon = e.opens && e.opens > d.now, over = e.closes && e.closes <= d.now; return h`<li><div><b>${e.title}</b><span>${e.problem_ids.length} 題・${e.minutes} 分鐘${e.closes ? '・' + fmtTime(e.closes) + ' 截止' : ''}</span>${e.mine ? h`<a class="btn sm" href="#/exam/${e.mine.id}">${e.mine.submitted ? '看成績' : '繼續'}</a>` : soon ? h`<small>${fmtTime(e.opens)} 開始</small>` : over ? h`<small>已截止</small>` : h`<button class="btn sm primary" data-exam="${e.id}" data-n="${e.problem_ids.length}" data-m="${e.minutes}" data-title="${e.title}">開始作答</button>`}</div></li>`; })}</ul></section>` : ''}

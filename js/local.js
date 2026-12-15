@@ -5,7 +5,7 @@ const Local = (() => {
   const DB = window.WEBDB, now = () => Math.floor(Date.now() / 1000), KEY = 'web:v1';
   const fail = (m, st = 404) => { const e = new Error(m); e.status = st; return e; };
   let st; try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* 壞掉就重新開始 */ }
-  st = Object.assign({ name: '', status: {}, subs: [], peek: {}, attempts: [], seq: 1, note: {} }, st);
+  st = Object.assign({ name: '', status: {}, subs: [], peek: {}, attempts: [], seq: 1, note: {}, rep: {} }, st);
   /** 空間不夠時，從最舊的紀錄開始丟掉積木，成績保留 */
   function put(k, v) {
     for (;;) {

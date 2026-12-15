@@ -149,3 +149,5 @@ textarea,input:not([type=range]):not([type=checkbox]),select{border:2px solid #1
 @media(max-width:820px){.side{order:0;border:0}.side-toggle{display:none}.s-dock{max-height:60vh}.work{order:1;border-top:4px solid #111}}
 a:not([class]),.back,.linkbtn,.h-row>a:not(.btn),.guest a,.links a,.way summary{color:#1a4fb5}.rows a:not([class]),.plist a,.sets a,#nav nav a{color:#111}.blk.hat{background:#ffcc00;color:#111}.blk.hat::after{background:#ffcc00}.blk{border:2px solid #111}
 .filters{border:0!important;border-radius:0}
+.rep{flex-basis:100%;background:#fff;border:2px solid #111;border-radius:10px;padding:8px 14px;margin-top:4px}.rep .goal{margin:0 0 4px}.rep .tips{margin:4px 0;padding-left:20px;color:#7a4a00}.rep .probs{margin:6px 0 2px;padding-left:22px}.rep .probs li{margin:4px 0}.rep .probs small{display:block;color:#5a6784}.rc-ok.no{background:#fff;font-weight:800}.rcard h3{margin:12px 0 6px}.rcard .rep{margin-bottom:8px}
+.rows li:has(>[data-card]){display:flex;align-items:center;padding-right:14px}.rows li:has(>[data-card])>a{flex:1}

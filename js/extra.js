@@ -16,7 +16,7 @@ const Extra = (() => {
     11: ['除了輸出最好的結果，再輸出「是怎麼選的」。', '把資料量變成 10 倍，比較不同解法的執行步驟差多少。', '找一組輸入，讓「每次都選眼前最好的」得到錯誤的答案；如果找不到，想想為什麼。'],
     12: ['除了答案，再把經過的路線依序輸出。', '拿掉其中一條連線，答案會怎麼變？寫程式找出「拿掉後影響最大」的那一條。', '如果圖不相連（有些點走不到），你的程式會輸出什麼？應該輸出什麼？'],
   };
-  const near = (p, f) => S.bank.problems.filter((x) => x.id !== p.id && x.topic === p.topic && (x.level === p.level || x.level === '共同' || p.level === '共同') && f(x)).sort((a, b) => (stat(a.id) === 'ok') - (stat(b.id) === 'ok') || Math.abs(a.id - p.id) - Math.abs(b.id - p.id));
+  const near = (p, f) => S.bank.problems.filter((x) => x.id !== p.id && x.grp !== '延伸練習' && x.topic === p.topic && (x.level === p.level || x.level === '共同' || p.level === '共同') && f(x)).sort((a, b) => (stat(a.id) === 'ok') - (stat(b.id) === 'ok') || Math.abs(a.id - p.id) - Math.abs(b.id - p.id));
   const link = (x, why) => h`<li><a href="#/p/${x.id}">${mark(x.id)}<b>${x.title}</b>${starsOf(x.stars)}<small>${why}</small></a></li>`;
   const inputs = (t) => { const a = Judge.split(t.s); return t.n == null ? a : a.slice(0, t.n); };
 
@@ -24,13 +24,16 @@ const Extra = (() => {
   async function draw(el, { p, bench }) {
     const done = stat(p.id) === 'ok', all = (p.guide.discuss || []).filter((x) => typeof x === 'string').map((x) => x.replace(/^\d+\.\s*/, ''));
     const change = all.filter((x) => /(如果|若).*(改|加|變)|怎麼(修改|改)|要加什麼|改哪裡/.test(x)), think = all.filter((x) => !change.includes(x) && /[？?]$/.test(x));
-    const own = change.length > 0, todo = own ? change : MORE[topicNo(p.topic)] || [];
+    const isExt = p.grp === '延伸練習', ext = S.bank.problems.filter((x) => x.grp === '延伸練習' && x.topic === p.topic && x.id !== p.id);
+    const own = change.length > 0, todo = isExt ? [] : own ? change : MORE[topicNo(p.topic)] || [], made = (x) => ext.find((e) => e.skill === x);
     const up = near(p, (x) => x.stars > p.stars).sort((a, b) => a.stars - b.stars)[0], same = near(p, (x) => x.stars === p.stars && x.set_name !== p.set_name)[0], race = p.grp === '基礎題' ? near(p, (x) => x.grp !== '基礎題' && x !== up && x !== same)[0] : null;
     el.innerHTML = h`<div class="prose ext">${done ? '' : h`<p class="note-bar">先把原本的題目做到全部通過，再來挑戰這裡會比較順。</p>`}
-      <h3>改一改題目</h3><p class="muted">${own ? '選一個改法，動手把程式改出來。' : `這些是「${topicName(p.topic)}」常見的變化，選一個套用到這一題。`}改過的題目沒有標準答案，請用手算檢查。</p><ol>${todo.map((x) => h`<li>${x}</li>`)}</ol>
+      ${isExt ? h`<h3>這一題在練什麼</h3><p>${p.guide.from || ''}</p><p class="muted">做完後，回到同主題的比賽題，想想哪一題也能這樣改。</p>` : ''}
+      ${ext.length ? h`<h3>${isExt ? '同主題的其他延伸練習' : '動手練習（會自動評分）'}</h3>${isExt ? '' : h`<p class="muted">把「${topicName(p.topic)}」常見的變化做成了真的題目，一樣按「評分」拿分數。</p>`}<ul class="nexts">${ext.map((x) => link(x, x.skill))}</ul>` : ''}
+      ${todo.length ? h`<h3>改一改題目</h3><p class="muted">${own ? '選一個改法，動手把程式改出來。' : `這些是「${topicName(p.topic)}」常見的變化，選一個套用到這一題。`}改過的題目沒有標準答案，請用手算檢查。</p><ol>${todo.map((x) => { const e = made(x); return h`<li>${x}${e ? h` <a href="#/p/${e.id}">→ 練習題「${e.title}」</a>` : ''}</li>`; })}</ol>` : ''}
       ${think.length ? h`<h3>想一想</h3><ul>${think.map((x) => h`<li>${x}</li>`)}</ul>` : ''}
       ${p.ways > 1 ? h`<h3>換一種方法</h3><p>這一題有 ${p.ways} 種解法。${p.can_solution ? h`到<button class="linkbtn" data-go="ans">解說</button>看看你沒用過的那一種，再自己重拼一次。` : '通過後可以在「解說」看到，再用另一種方法重拼一次。'}</p>` : ''}
-      <h3>自己出測資</h3>${done ? h`<p class="muted">想一組會讓程式出錯的輸入：最小、最大、平手、只有一筆。一行一個，照題目的順序，而且要符合題目規定的範圍。</p><textarea rows="5" aria-label="我的測資" spellcheck="false">${inputs(p.tests[0]).join('\n')}</textarea><p><button class="btn sm" data-try>${icon('play')}和參考解法比一比</button></p><div class="tryout" aria-live="polite"></div>` : h`<p class="muted">通過全部測資後打開。你可以自己想輸入，和參考解法比答案。</p>`}
+      ${p.ways ? h`<h3>自己出測資</h3>${done ? h`<p class="muted">想一組會讓程式出錯的輸入：最小、最大、平手、只有一筆。一行一個，照題目的順序，而且要符合題目規定的範圍。</p><textarea rows="5" aria-label="我的測資" spellcheck="false">${inputs(p.tests[0]).join('\n')}</textarea><p><button class="btn sm" data-try>${icon('play')}和參考解法比一比</button></p><div class="tryout" aria-live="polite"></div>` : h`<p class="muted">通過全部測資後打開。你可以自己想輸入，和參考解法比答案。</p>`}` : ''}
       ${up || same || race ? h`<h3>接著做</h3><ul class="nexts">${up ? link(up, '同主題，再難一點') : ''}${same ? link(same, '一樣難，換個情境') : ''}${race ? link(race, '同主題的比賽題') : ''}</ul>` : ''}</div>`.s;
     const b = $('[data-try]', el); if (b) b.onclick = () => busy(b, () => compare(p, bench, $('textarea', el).value, $('.tryout', el)));
   }
@@ -57,10 +60,33 @@ const Extra = (() => {
     const r = await UI.form('你的座號或暱稱', [{ k: 'n', label: '會顯示在成績卡上', value: S.me.name, required: 1, ph: '例如：12 號、小明' }], '好了', '只存在這台電腦，不會傳出去。'); if (!r || !r.n.trim()) return false;
     Local.setName(r.n); await refreshMe(); return true;
   }
+  /** 評分後整理批改報告：錯在哪裡、還差什麼才能 100 分 */
+  function keep(p, r) {
+    const R = r.results, g = new Map(), bad = R.map((v, i) => [v, i + 1]).filter(([v]) => !v.ok), tips = [];
+    for (const [v, i] of bad) { const w = v.why || '答案不一樣。', k = w.replace(/\d+/g, '#'); if (!g.has(k)) g.set(k, { why: w, ts: [] }); const x = g.get(k); if (x.why !== w) x.like = 1; x.ts.push(v.note ? `${i}（${v.note}）` : String(i)); } // 同一類的錯誤放在一起
+    if (bad.length) {
+      const real = R.filter((v) => !v.skipped && !v.error), o = real.map((v) => v.outs.join(';'));
+      if (!R[0].ok) tips.push('範例（測資 1）還沒對。先在「自行測試」用題目裡的範例跑到對，再按評分。');
+      else tips.push('範例對了，其他測資卻不對：程式可能只照著範例寫，或沒想到特殊情況。看看下面每一組在檢查什麼。');
+      if (o.length > 1 && o[0] && o.every((x) => x === o[0]) && new Set(real.map((v) => v.want.join(';'))).size > 1) tips.push('每一組測資的輸出都一樣，可能把答案直接寫在積木裡，沒有用到輸入的值。');
+      if (bad.some(([v]) => v.skipped)) tips.push('有一組停不下來，後面的測資都沒跑。先修好停不下來的問題。');
+    }
+    const s = Local.state.status[p.id] || {};
+    Local.state.rep[p.id] = { passed: r.passed, total: r.total, at: Math.floor(Date.now() / 1000), n: s.n || 0, style: r.style, xml: r.passed < r.total ? r.xml : '', items: [...g.values()].map((x) => ({ why: x.like ? x.why + '其他組也是類似的問題。' : x.why, ts: x.ts })), tips };
+    try { Local.save(); } catch (e) { /* 空間不足時只是沒存報告 */ }
+  }
+  /** 批改報告的內容（評分頁和成績卡共用） */
+  function report(x) {
+    if (!x || x.passed === x.total) return '';
+    return h`<div class="rep"><p class="goal"><b>要拿 100 分：</b>${x.total} 組測資都要對，還差 ${x.total - x.passed} 組。</p>
+      ${x.tips.length ? h`<ul class="tips">${x.tips.map((t) => h`<li>${t}</li>`)}</ul>` : ''}
+      <ol class="probs">${x.items.map((it) => h`<li><b>${it.why}</b><small>測資 ${it.ts.join('、')}</small></li>`)}</ol></div>`;
+  }
   /** 一題的成績卡：一個畫面就截得完 */
   async function card(p) {
     if (!await askName()) return;
-    const s = Local.state.status[p.id], sub = Local.state.subs.find((x) => x.problem_id === p.id && x.passed === x.total); if (!s || !s.ok || !sub) return UI.toast('通過全部測資後才有成績卡', 'bad');
+    const s = Local.state.status[p.id], sub = Local.state.subs.find((x) => x.problem_id === p.id && x.passed === x.total); if (!s) return UI.toast('評分過才有成績卡', 'bad');
+    if (!s.ok || !sub) return partial(p);
     let n = 0; if (sub.xml) { const ws = CB.headless(sub.style, sub.xml); n = CB.count(ws); ws.dispose(); }
     const m = UI.modal('成績卡', h`<div class="rcard"><div class="rc-h"><span class="rc-ok">${icon('check')}</span><div><b>${p.title}</b><small>${p.set_name}・${topicName(p.topic)}</small></div>${starsOf(p.stars)}</div>
       <dl><div><dt>姓名</dt><dd>${S.me.name}</dd></div><div><dt>分數</dt><dd>100 分（${sub.passed}／${sub.total} 組全對）</dd></div><div><dt>通過時間</dt><dd>${day(sub.created)}</dd></div><div><dt>第一次通過</dt><dd>第 ${s.try} 次評分</dd></div><div><dt>版本</dt><dd>${styleName(sub.style)}${n ? `・${n} 塊積木` : ''}</dd></div><div><dt>解說</dt><dd>${peeked(p.id, s.at)}</dd></div></dl>
@@ -68,17 +94,28 @@ const Extra = (() => {
     if (sub.xml) CB.picture($('.pic', m.el), sub.xml, { maxH: 230 });
     $('textarea', m.el).oninput = (e) => { Local.state.note[p.id] = e.target.value; try { Local.save(); } catch (er) { UI.toast(er.message, 'bad'); } };
   }
+  /** 還沒 100 分：最近一次評分的批改報告 */
+  async function partial(p) {
+    if (!await askName()) return; const s = Local.state.status[p.id] || {};
+    const x = Local.state.rep[p.id], k = p.id + 'q'; if (!x || x.passed === x.total) return UI.toast('再按一次評分，就會產生批改報告', 'bad');
+    const m = UI.modal('批改報告', h`<div class="rcard"><div class="rc-h"><span class="rc-ok no">${Math.floor(x.passed * 100 / x.total)}</span><div><b>${p.title}</b><small>${p.set_name}・${topicName(p.topic)}</small></div>${starsOf(p.stars)}</div>
+      <dl><div><dt>姓名</dt><dd>${S.me.name}</dd></div><div><dt>這次分數</dt><dd>${Math.floor(x.passed * 100 / x.total)} 分（${x.passed}／${x.total} 組）</dd></div><div><dt>評分時間</dt><dd>${day(x.at)}</dd></div><div><dt>評分次數</dt><dd>第 ${x.n} 次</dd></div><div><dt>最高分</dt><dd>${s.best || 0} 分</dd></div><div><dt>版本</dt><dd>${styleName(x.style)}</dd></div></dl>
+      ${report(x)}${x.xml ? h`<div class="pic"></div>` : ''}<label>我卡在哪裡（會一起截進圖裡）<textarea rows="2" maxlength="120" placeholder="我試過什麼？想問老師什麼？">${Local.state.note[k] || ''}</textarea></label></div>`, { wide: 1, foot: foot() });
+    if (x.xml) CB.picture($('.pic', m.el), x.xml, { maxH: 170 });
+    $('textarea', m.el).oninput = (e) => { Local.state.note[k] = e.target.value; try { Local.save(); } catch (er) { UI.toast(er.message, 'bad'); } };
+  }
   /** 今天完成了哪些題目 */
   async function today() {
-    if (!await askName()) return; const d0 = new Date(); d0.setHours(0, 0, 0, 0); const ps = Object.entries(Local.state.status).filter(([i, s]) => s.ok && s.at >= d0 / 1000 && S.byId[i]).sort((a, b) => a[1].at - b[1].at);
-    UI.modal('今天的成果', h`<div class="rcard"><div class="rc-h"><div><b>${S.me.name}</b><small>${day(Date.now() / 1000)}</small></div><span><b>${ps.length}</b> 題第一次通過</span></div>${ps.length ? h`<table class="grid"><tr><th>題目</th><th>主題</th><th>通過時間</th><th>評分次數</th><th>解說</th></tr>${ps.map(([i, s]) => h`<tr><td>${S.byId[i].title}</td><td>${topicName(S.byId[i].topic)}</td><td>${day(s.at).slice(11)}</td><td>${s.try}</td><td>${peeked(i, s.at)}</td></tr>`)}</table>` : h`<p class="muted">今天還沒有新通過的題目。</p>`}</div>`, { wide: 1, foot: foot() });
+    if (!await askName()) return; const d0 = new Date(); d0.setHours(0, 0, 0, 0); const ps = Object.entries(Local.state.status).filter(([i, s]) => s.ok && s.at >= d0 / 1000 && S.byId[i]).sort((a, b) => a[1].at - b[1].at), tr = Object.entries(Local.state.status).filter(([i, s]) => !s.ok && s.t >= d0 / 1000 && S.byId[i]).sort((a, b) => a[1].t - b[1].t);
+    UI.modal('今天的成果', h`<div class="rcard"><div class="rc-h"><div><b>${S.me.name}</b><small>${day(Date.now() / 1000)}</small></div><span><b>${ps.length}</b> 題第一次通過</span></div>${ps.length ? h`<table class="grid"><tr><th>題目</th><th>主題</th><th>通過時間</th><th>評分次數</th><th>解說</th></tr>${ps.map(([i, s]) => h`<tr><td>${S.byId[i].title}</td><td>${topicName(S.byId[i].topic)}</td><td>${day(s.at).slice(11)}</td><td>${s.try}</td><td>${peeked(i, s.at)}</td></tr>`)}</table>` : h`<p class="muted">今天還沒有新通過的題目。</p>`}
+      ${tr.length ? h`<h3>還沒到 100 分</h3><table class="grid"><tr><th>題目</th><th>最高分</th><th>評分次數</th><th>主要問題</th></tr>${tr.map(([i, s]) => { const x = Local.state.rep[i]; return h`<tr><td>${S.byId[i].title}</td><td>${s.best || 0}</td><td>${s.n}</td><td>${x && x.items[0] ? x.items[0].why : ''}</td></tr>`; })}</table>` : ''}</div>`, { wide: 1, foot: foot() });
   }
 
   Views.me = async (el) => {
     await loadBank(true); const st = Object.entries(S.bank.status).filter(([i]) => S.byId[i]), ok = st.filter(([, x]) => x.ok).sort((a, b) => b[1].at - a[1].at), tr = st.filter(([, x]) => !x.ok).sort((a, b) => b[1].t - a[1].t);
     el.innerHTML = h`<div class="page"><div class="h-row"><h1>我的紀錄</h1><span class="acts"><button class="btn primary" id="td">今天的成果（截圖用）</button></span></div><p class="score"><b>${ok.length}</b> 題通過　<b>${tr.length}</b> 題練習中　<span class="muted">${S.me.name || '還沒填名字'}</span> <button class="linkbtn" id="nm">${S.me.name ? '改名字' : '填名字'}</button></p>
       ${ok.length ? h`<section><h2>通過的題目</h2><ul class="rows">${ok.slice(0, 60).map(([i, x]) => h`<li><div><span class="pill ok">通過</span><b><a href="#/p/${i}">${S.byId[i].title}</a></b><span>${topicName(S.byId[i].topic)}</span><small>${ago(x.at)}</small><button class="btn sm" data-card="${i}">成績卡</button></div></li>`)}</ul></section>` : empty('還沒有通過的題目。', h`<a class="btn primary" href="#/">開始第一題</a>`)}
-      ${tr.length ? h`<section><h2>還沒解開的題目</h2><ul class="rows">${tr.slice(0, 20).map(([i, x]) => h`<li><a href="#/p/${i}"><b>${S.byId[i].title}</b><span>最高 ${x.best || 0} 分・評分 ${x.n} 次</span><small>${ago(x.t)}</small></a></li>`)}</ul></section>` : ''}
+      ${tr.length ? h`<section><h2>還沒解開的題目</h2><ul class="rows">${tr.slice(0, 20).map(([i, x]) => h`<li><a href="#/p/${i}"><b>${S.byId[i].title}</b><span>最高 ${x.best || 0} 分・評分 ${x.n} 次</span><small>${ago(x.t)}</small></a><button class="btn sm" data-card="${i}">批改報告</button></li>`)}</ul></section>` : ''}
       <section><h2>各主題進度</h2>${pathGrid(level())}</section>
       <section><h2>換電腦或備份</h2><p class="intro">紀錄只存在這台電腦的這個瀏覽器。清除瀏覽資料，或學校電腦重開還原後就會不見，所以下課前先存一份。</p><p><button class="btn" id="bk">存成備份檔</button> <button class="btn" id="rs">讀取備份檔</button></p></section></div>`.s;
     on($('.page', el), 'click', '[data-card]', (e, t) => busy(t, () => card(S.byId[t.dataset.card])));
@@ -86,5 +123,5 @@ const Extra = (() => {
     $('#bk', el).onclick = () => download(`積木練習備份_${day(Date.now() / 1000).slice(0, 10).replace(/\//g, '-')}.json`, Local.backup(), 'application/json');
     $('#rs', el).onclick = () => busy(null, async () => { const f = await pickFile('.json'); if (f && await UI.confirm('這台電腦上原本的紀錄會被備份檔取代，要繼續嗎？', '讀取', true)) Local.restore(await f.text()); });
   };
-  return { draw, card };
+  return { draw, card, partial, keep, report };
 })();
