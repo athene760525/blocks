@@ -1,18 +1,21 @@
 /* 路由、導覽列、登入 */
 'use strict';
 const ROUTES = [
-  [/^\/$/, 'home'], [/^\/path$/, 'path'], [/^\/bank$/, 'bank'], [/^\/p\/(\d+)$/, 'problem'], [/^\/exams$/, 'exams'], [/^\/exam\/(\d+)$/, 'exam'], [/^\/tips$/, 'tips'], [/^\/tip\/(\d+)$/, 'tip'], [/^\/tip-rules$/, 'tipRules'], [/^\/me$/, 'me'], [/^\/login$/, 'login'], [/^\/setup$/, 'setup'],
+  [/^\/$/, 'home'], [/^\/path$/, 'path'], [/^\/bank$/, 'bank'], [/^\/p\/(\d+)$/, 'problem'], [/^\/exams$/, 'exams'], [/^\/exam\/(\d+)$/, 'exam'], [/^\/tips$/, 'tips'], [/^\/tip\/(\d+)$/, 'tip'], [/^\/tip-rules$/, 'tipRules'], [/^\/about$/, 'about'], [/^\/me$/, 'me'], [/^\/login$/, 'login'], [/^\/setup$/, 'setup'],
   [/^\/t$/, 'tHome', 1], [/^\/t\/queue$/, 'tQueue', 1], [/^\/t\/review\/(\d+)$/, 'tReview', 1], [/^\/t\/classes$/, 'tClasses', 1], [/^\/t\/class\/(\d+)$/, 'tClass', 1], [/^\/t\/problems$/, 'tProblems', 1], [/^\/t\/problem\/(\d+|new)$/, 'tProblem', 1], [/^\/t\/exams$/, 'tExams', 1], [/^\/t\/exam\/(\d+)$/, 'tExam', 1], [/^\/t\/exam-edit\/(\d+|new)$/, 'tExamEdit', 1], [/^\/t\/article\/(\d+|new)$/, 'tArticle', 1], [/^\/t\/account$/, 'tAccount', 1],
 ];
 const NAV_S = [['#/', '今天'], ['#/path', '學習路徑'], ['#/bank', '題庫'], ['#/exams', '測驗'], ['#/tips', '解題技巧']];
+/* 學生自學版的頁首選單：目前不放（功能都在首頁的卡片）。要放回來，把下一行的 [] 換成第二行 // 後面的內容 */
+const NAV_W = [];
+// [['#/path', '學習路徑'], ['#/bank', '練習題庫'], ['#/exams', '模擬測驗'], ['#/me', '我的學習記錄'], ['#/tips', '知識庫', [['#/tips?c=解題技巧', '解題技巧'], ['#/tips?c=考試相關資訊', '考試相關資訊']]]];
 const NAV_T = [['#/t', '總覽'], ['#/t/queue', '批改'], ['#/t/classes', '班級'], ['#/t/problems', '題目'], ['#/t/exams', '測驗'], ['#/tips', '解題技巧'], ['#/bank', '題庫']];
 
 async function refreshMe() { const d = await api('GET', 'me'); S.me = d.user; S.setup = d.setup; S.local = d.local; S.cls = d.class || ''; S.url = d.url || ''; S.n = d.unread || d.waiting || 0; drawNav(); }
 function drawNav() {
   const cur = '#' + (location.hash.slice(1).split('?')[0] || '/'), act = (u) => cur === u || (u === '#/bank' && /^#\/p\//.test(cur)) || (u === '#/t/queue' && /review/.test(cur)) || (u === '#/t/classes' && /class\//.test(cur)) || (u === '#/t/problems' && /\/problem\//.test(cur)) || (/exams$/.test(u) && /\/exam/.test(cur)) || (u === '#/tips' && /\/(tip|article)\//.test(cur));
   const t = isT();
-  $('#nav').innerHTML = h`<a class="logo" href="#/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 8a3 3 0 013-3h4l2 2.5h4L19 5h6a3 3 0 013 3v5H4z" fill="#ffb020"/><path d="M4 14.5h24V20a3 3 0 01-3 3h-6l-2 2.5h-4L11 23H7a3 3 0 01-3-3z" fill="#5b9bff"/></svg><span>積木解題道場</span></a><nav aria-label="主選單">${(t ? NAV_T : NAV_S).map(([u, n]) => h`<a href="${u}" ${act(u) ? raw('aria-current="page"') : ''}>${n}${S.n && (u === '#/t/queue') ? h`<span class="badge">${S.n}</span>` : ''}</a>`)}</nav>
-    ${ISWEB ? h`<a class="who" href="#/me">${S.me && S.me.name || '我的紀錄'}</a>` : S.me ? h`<a class="who" href="${t ? '#/t/account' : '#/me'}">${S.me.name}${!t && S.n ? h`<span class="badge" title="未讀回饋">${S.n}</span>` : ''}</a>` : h`<a class="who btn sm" href="${S.setup ? '#/setup' : '#/login'}">${S.setup ? '老師設定' : '登入'}</a>`}`.s;
+  $('#nav').innerHTML = h`<a class="logo" href="#/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 8a3 3 0 013-3h4l2 2.5h4L19 5h6a3 3 0 013 3v5H4z" fill="#ffb020"/><path d="M4 14.5h24V20a3 3 0 01-3 3h-6l-2 2.5h-4L11 23H7a3 3 0 01-3-3z" fill="#5b9bff"/></svg>${ISWEB ? h`<span><b>${SITE}</b><small>${SUBTITLE}</small></span>` : h`<span>積木解題道場</span>`}</a><nav aria-label="主選單">${(t ? NAV_T : ISWEB ? NAV_W : NAV_S).map(([u, n, sub]) => sub ? h`<div class="dd"><a href="${sub[0][0]}" aria-haspopup="true" ${act(u) ? raw('aria-current="page"') : ''}>${n}<span class="dd-arrow" aria-hidden="true">▾</span></a><div class="dd-menu">${sub.map(([su, sn]) => h`<a href="${su}">${sn}</a>`)}</div></div>` : h`<a href="${u}" ${act(u) ? raw('aria-current="page"') : ''}>${n}${S.n && (u === '#/t/queue') ? h`<span class="badge">${S.n}</span>` : ''}</a>`)}</nav>
+    ${ISWEB ? '' : S.me ? h`<a class="who" href="${t ? '#/t/account' : '#/me'}">${S.me.name}${!t && S.n ? h`<span class="badge" title="未讀回饋">${S.n}</span>` : ''}</a>` : h`<a class="who btn sm" href="${S.setup ? '#/setup' : '#/login'}">${S.setup ? '老師設定' : '登入'}</a>`}`.s;
 }
 let leaveFn = null, seq = 0, curHash = location.hash, skip = false;
 async function route() {
@@ -24,7 +27,7 @@ async function route() {
   const my = ++seq; curHash = location.hash; const [path, qs] = (location.hash.slice(1) || '/').split('?'); const q = Object.fromEntries(new URLSearchParams(qs || ''));
   if (leaveFn) { try { leaveFn(); } catch (e) { console.error(e); } leaveFn = null; } $$('dialog,.compose').forEach((d) => d.remove());
   if (S.setup && S.local && path === '/' && !sessionStorage.getItem('skipsetup')) { sessionStorage.setItem('skipsetup', 1); return go('#/setup'); }
-  const el = document.createElement('div'); el.id = 'app'; $('#app').replaceWith(el); el.innerHTML = '<div class="loading" aria-label="載入中"><i></i><i></i><i></i></div>'; document.title = '積木解題道場'; scrollTo(0, 0); drawNav();
+  const el = document.createElement('div'); el.id = 'app'; $('#app').replaceWith(el); el.innerHTML = '<div class="loading" aria-label="載入中"><i></i><i></i><i></i></div>'; document.title = SITE; scrollTo(0, 0); drawNav();
   const hit = ROUTES.map(([re, v, t]) => [re.exec(path), v, t]).find((x) => x[0]);
   document.body.dataset.view = hit ? hit[1] : '';
   try {

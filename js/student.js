@@ -2,6 +2,8 @@
 'use strict';
 const Views = {};
 const ISWEB = typeof WEB !== 'undefined'; // 學生自學版（沒有伺服器）
+const SITE = ISWEB ? '科技教育創意實作競賽【資訊科技組】練功房' : '積木解題道場'; // 網站名稱（分頁標題、左上角）
+const SUBTITLE = '不用跟別人比快，只要每天都有前進，你就贏過昨天的自己了。'; // 自學版：網站名稱下面的小字
 const isRace = (p) => p.grp !== '基礎題' && p.grp !== '延伸練習'; // 比賽題（不含基礎題和延伸練習）
 const S = { me: null, setup: false, bank: null, byId: {}, cls: '' };
 const isT = () => S.me && S.me.role === 'teacher';
@@ -24,6 +26,7 @@ const pathOf = (lv) => { const m = {}; S.bank.paths.filter((p) => p.level === lv
 
 /* ---------- 首頁 ---------- */
 Views.home = async (el) => {
+  if (ISWEB) return Extra.home(el); // 自學版首頁：選擇組別
   if (isT()) return go('#/t');
   await loadBank(); const lv = level(), steps = Object.values(pathOf(lv)).flat();
   const recent = Object.entries(S.bank.status).filter(([id, x]) => !x.ok && S.byId[id]).sort((a, b) => b[1].t - a[1].t)[0];
@@ -70,22 +73,45 @@ Views.path = async (el, q) => {
 Views.bank = async (el, q) => {
   await loadBank(); const ps = S.bank.problems, topics = [...new Set(ps.map((p) => p.topic).filter(Boolean))].sort((a, b) => topicNo(a) - topicNo(b));
   const f = { lv: q.lv || (q.set ? '' : level()), grp: q.grp || '', topic: q.topic || '', stars: q.stars || '', st: q.st || '', set: q.set || '', s: q.s || '' }; let n = 60;
+  const PER = 10; let pg = Math.max(1, +q.pg || 1); // 自學版：表格一頁 10 題
+  let [sk, sd] = (q.sort || '').split('-'); // 自學版：點表頭排序（sk 欄位、sd 是 up 或 down）
+  const SORT = { st: (p) => ({ ok: 0, try: 1, '': 2 })[stat(p.id)], title: (p) => p.title, topic: (p) => topicNo(p.topic), set: (p) => p.set_name, stars: (p) => p.stars };
+  const cmp = (a, b) => { const x = SORT[sk](a), y = SORT[sk](b), c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'zh-Hant-TW-u-co-stroke'); return sd === 'down' ? -c : c; };
   const sets = (grp) => [...new Set(ps.filter((p) => grp === 'race' ? isRace(p) : !grp || p.grp === grp).map((p) => p.set_name))];
   const sel = (k, label, opts) => h`<label>${label}<select data-f="${k}"><option value="">全部</option>${opts.map(([v, t]) => h`<option value="${v}" ${String(f[k]) === String(v) ? 'selected' : ''}>${t}</option>`)}</select></label>`;
-  el.innerHTML = h`<div class="page"><h1>題庫</h1><div class="filters"><label class="find">${icon('search')}<input type="search" data-f="s" placeholder="找題目名稱、主題或縣市" value="${f.s}" aria-label="搜尋題目"></label>
+  el.innerHTML = h`<div class="page"><h1>${ISWEB ? '練習題庫' : '題庫'}</h1><div class="filters">${ISWEB ? '' : h`<label class="find">${icon('search')}<input type="search" data-f="s" placeholder="找題目名稱、主題或縣市" value="${f.s}" aria-label="搜尋題目"></label>`}
     ${sel('lv', '組別', [['國小', '國小組'], ['國中', '國中組']])}${sel('grp', '類型', [['race', '所有比賽題'], ['全國賽', '全國賽'], ['縣市賽', '縣市賽'], ['基礎題', '基礎題'], ...(ps.some((p) => p.grp === '延伸練習') ? [['延伸練習', '延伸練習']] : []), ...(ps.some((p) => p.grp === '老師出題') ? [['老師出題', '老師出題']] : [])])}
     <label>試卷<select data-f="set"></select></label>${sel('topic', '主題', topics.map((t) => [topicNo(t), topicName(t)]))}${sel('stars', '難度', [1, 2, 3, 4].map((x) => [x, '★'.repeat(x)]))}${sel('st', '進度', [['none', '還沒做'], ['try', '練習中'], ['ok', '已通過']])}</div>
-    <p class="count" aria-live="polite"></p><ul class="plist"></ul><button class="btn wide" id="more">再顯示 60 題</button></div>`.s;
+    <p class="count" aria-live="polite"></p>${ISWEB ? h`<div class="ptable"></div><nav class="pager" aria-label="換頁"></nav>` : h`<ul class="plist"></ul><button class="btn wide" id="more">再顯示 60 題</button>`}</div>`.s;
   const draw = () => {
     const ss = $('[data-f=set]', el); ss.innerHTML = h`<option value="">全部</option>${sets(f.grp).filter((x) => !f.lv || x.includes(f.lv) || !/國[小中]/.test(x)).map((x) => h`<option ${x === f.set ? 'selected' : ''}>${x}</option>`)}`.s; if (!ss.value) f.set = '';
     const kw = f.s.trim().toLowerCase();
     const r = ps.filter((p) => (!f.lv || p.level === f.lv || p.level === '共同') && (!f.grp || (f.grp === 'race' ? isRace(p) : p.grp === f.grp)) && (!f.set || p.set_name === f.set) && (!f.topic || topicNo(p.topic) === +f.topic || topicNo(p.topic2) === +f.topic) && (!f.stars || p.stars === +f.stars) && (!f.st || (stat(p.id) || 'none') === f.st) && (!kw || (p.title + p.set_name + p.topic + p.skill).toLowerCase().includes(kw)));
-    $('.count', el).textContent = `${r.length} 題`; $('#more', el).hidden = r.length <= n;
+    $('.count', el).textContent = `${r.length} 題`;
+    if (ISWEB) { pageTable(r); return; }
+    $('#more', el).hidden = r.length <= n;
     $('.plist', el).innerHTML = r.length ? r.slice(0, n).map((p) => h`<li class="t${topicNo(p.topic)}"><a href="#/p/${p.id}">${mark(p.id)}<b>${p.title}${p.hidden ? h` <span class="tag">隱藏中</span>` : ''}</b><span class="tp">${topicName(p.topic)}</span><span class="set">${p.set_name}</span>${starsOf(p.stars)}</a></li>`.s).join('') : empty('沒有符合的題目。試著少選一個條件。').s;
     history.replaceState(null, '', '#/bank?' + new URLSearchParams(Object.entries(f).filter(([, v]) => v)));
   };
-  const ch = (e) => { const k = e.target.dataset.f; if (!k) return; f[k] = e.target.value; n = 60; draw(); };
-  $('.filters', el).oninput = ch; $('#more', el).onclick = () => { n += 60; draw(); }; draw();
+  /* 自學版：題目用表格，一頁 PER 題，下面是頁碼 */
+  const pageTable = (list) => { let r = list;
+    if (SORT[sk]) r = r.slice().sort(cmp);
+    const pages = Math.max(1, Math.ceil(r.length / PER)); pg = Math.min(pg, pages);
+    const rows = r.slice((pg - 1) * PER, pg * PER);
+    const th = (k, t, cls) => h`<th class="${cls || ''}" aria-sort="${sk === k ? (sd === 'down' ? 'descending' : 'ascending') : 'none'}"><button class="sortb" data-sort="${k}" title="點一下排序">${t}<span class="arr" aria-hidden="true">${sk === k ? (sd === 'down' ? '▼' : '▲') : '⇅'}</span></button></th>`;
+    $('.ptable', el).innerHTML = r.length ? h`<table class="ptab"><thead><tr>${th('st', '進度', 'c-st')}${th('title', '題目')}${th('topic', '主題')}${th('set', '試卷')}${th('stars', '難度', 'c-star')}</tr></thead><tbody>${rows.map((p, i) => h`<tr data-go="${p.id}"><td class="c-st">${mark(p.id)}</td><td><a href="#/p/${p.id}"><span class="no">${(pg - 1) * PER + i + 1}.</span>${p.title}</a></td><td>${topicName(p.topic)}</td><td>${p.set_name}</td><td class="c-star">${starsOf(p.stars)}</td></tr>`)}</tbody></table>`.s : empty('沒有符合的題目。試著少選一個條件。').s;
+    const nums = [...new Set([1, pg - 2, pg - 1, pg, pg + 1, pg + 2, pages])].filter((x) => x >= 1 && x <= pages).sort((a, b) => a - b);
+    const btn = (x, t, cls, off) => h`<button class="pg ${cls}" data-pg="${x}" ${off ? raw('disabled') : ''} ${cls === 'on' ? raw('aria-current="page"') : ''}>${t}</button>`;
+    $('.pager', el).innerHTML = pages < 2 ? '' : h`${btn(pg - 1, '‹ 上一頁', 'prev', pg === 1)}${nums.map((x, i) => h`${i && x - nums[i - 1] > 1 ? h`<span class="gap">…</span>` : ''}${btn(x, x, x === pg ? 'on' : '', false)}`)}${btn(pg + 1, '下一頁 ›', 'next', pg === pages)}<span class="pinfo">第 ${pg}／${pages} 頁</span>`.s;
+    history.replaceState(null, '', '#/bank?' + new URLSearchParams([...Object.entries(f).filter(([, v]) => v), ...(SORT[sk] ? [['sort', sk + '-' + (sd || 'up')]] : []), ...(pg > 1 ? [['pg', pg]] : [])]));
+  };
+  if (ISWEB) {
+    on(el, 'click', '[data-sort]', (e, t) => { const k = t.dataset.sort; if (sk === k) sd = sd === 'down' ? 'up' : 'down'; else { sk = k; sd = 'up'; } pg = 1; draw(); });
+    on(el, 'click', '[data-pg]', (e, t) => { pg = +t.dataset.pg; draw(); $('.count', el).scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    on(el, 'click', 'tr[data-go]', (e, t) => { if (!e.target.closest('a')) go('#/p/' + t.dataset.go); });
+  }
+  const ch = (e) => { const k = e.target.dataset.f; if (!k) return; f[k] = e.target.value; n = 60; pg = 1; draw(); };
+  $('.filters', el).oninput = ch; if ($('#more', el)) $('#more', el).onclick = () => { n += 60; draw(); }; draw();
 };
 
 /* ---------- 解題頁 ---------- */
@@ -94,7 +120,7 @@ function localDraft(pid, st) { try { return JSON.parse(localStorage.getItem(dkey
 function pickDraft(p, st) { const a = localDraft(p.id, st), b = p.drafts[st]; return a && b ? (a.t >= b.t ? a : b) : a || b || null; }
 
 Views.problem = async (el, q, id) => {
-  await loadBank(); const p = await api('GET', 'problems/' + id); document.title = p.title + '｜積木解題道場';
+  await loadBank(); const p = await api('GET', 'problems/' + id); document.title = p.title + '｜' + SITE;
   const ds = ['scratch', 'blockly'].map((s) => [s, pickDraft(p, s)]).filter((x) => x[1]).sort((a, b) => b[1].t - a[1].t); const style = ds[0] ? ds[0][0] : prefStyle();
   const g = p.guide, HN = [['note', '要特別注意什麼'], ['rules', '把規則拆開'], ['data', '需要記住哪些資料'], ['key', '解題關鍵'], ['flow', '解題流程'], ['mistakes', '常見錯誤']].filter(([k]) => g[k] && g[k].length);
   const think = (g.think || []).filter((x) => Array.isArray(x)), hints = [...(HN.length > 2 ? [] : think.map((x) => [x[0].replace(/^[①-④]\s*/, ''), [x[1]]])), ...HN.map(([k, t]) => [t, g[k]])];
@@ -268,14 +294,14 @@ function takeExam(el, a, left) {
 
 /* ---------- 解題技巧 ---------- */
 Views.tips = async (el, q) => {
-  const d = await api('GET', 'articles'), cats = ['解題技巧', '題目解說', '公告'].filter((c) => d.items.some((a) => a.category === c)), c = q.c || '';
+  const d = await api('GET', 'articles'), cats = ['解題技巧', '考試相關資訊', 'Scratch 與 Blockly', '題目解說', '公告'].filter((c) => d.items.some((a) => a.category === c)), c = q.c || (ISWEB ? cats[0] : ''); // 自學版沒有「全部」，預設第一類
   const list = d.items.filter((a) => !c || a.category === c);
-  el.innerHTML = h`<div class="page"><div class="h-row"><h1>解題技巧</h1>${isT() ? h`<a class="btn primary" href="#/t/article/new">${icon('plus')}寫一篇</a>` : ''}</div>${cats.length > 1 ? h`<div class="chips big"><a class="chip" href="#/tips" aria-current="${!c}">全部</a>${cats.map((x) => h`<a class="chip" href="#/tips?c=${x}" aria-current="${c === x}">${x}</a>`)}</div>` : ''}
-    ${list.length ? h`<ul class="arts">${list.map((a) => h`<li><a href="#/tip/${a.id}"><h2>${a.pinned ? h`<span class="pin">${icon('pin')}<span class="sr">置頂</span></span>` : ''}${a.title}${a.published ? '' : h` <span class="tag">草稿</span>`}</h2><p>${a.summary}</p><small>${a.author}・${ago(a.updated)}${a.problem ? `・題目：${a.problem}` : ''}</small></a></li>`)}</ul>` : empty('還沒有文章。')}</div>`.s;
+  el.innerHTML = h`<div class="page"><div class="h-row"><h1>${ISWEB ? c || '知識庫' : '解題技巧'}</h1>${isT() ? h`<a class="btn primary" href="#/t/article/new">${icon('plus')}寫一篇</a>` : ''}</div>${cats.length > 1 ? h`<div class="chips big">${ISWEB ? '' : h`<a class="chip" href="#/tips" aria-current="${!c}">全部</a>`}${cats.map((x) => h`<a class="chip" href="#/tips?c=${x}" aria-current="${c === x}">${x}</a>`)}</div>` : ''}
+    ${list.length ? h`<ul class="arts">${list.map((a) => h`<li><a href="#/tip/${a.id}"><h2>${a.pinned ? h`<span class="pin">${icon('pin')}<span class="sr">置頂</span></span>` : ''}${a.title}${a.published ? '' : h` <span class="tag">草稿</span>`}</h2><p>${a.summary}</p>${ISWEB ? '' : h`<small>${a.author}・${ago(a.updated)}${a.problem ? `・題目：${a.problem}` : ''}</small>`}</a></li>`)}</ul>` : empty('還沒有文章。')}</div>`.s;
 };
 Views.tip = async (el, q, id) => {
-  const a = await api('GET', 'articles/' + id); document.title = a.title + '｜積木解題道場';
-  el.innerHTML = h`<div class="page read"><a class="back" href="#/tips">${icon('left')}解題技巧</a><h1>${a.title}</h1><p class="meta"><span>${a.author}</span><span>${fmtTime(a.updated)}</span>${a.published ? '' : h`<span class="tag">草稿，學生看不到</span>`}${isT() ? h`<a href="#/t/article/${a.id}">編輯</a>` : ''}</p>${a.problem_id ? h`<a class="note-bar" href="#/p/${a.problem_id}">${icon('right')}<span>這篇在講「${a.problem}」，點這裡去做這題</span></a>` : ''}<article class="prose">${markdown(a.body)}</article></div>`.s;
+  const a = await api('GET', 'articles/' + id); document.title = a.title + '｜' + SITE;
+  el.innerHTML = h`<div class="page read"><a class="back" href="#/tips${ISWEB ? '?c=' + a.category : ''}">${icon('left')}${ISWEB ? a.category : '解題技巧'}</a><h1>${a.title}</h1><p class="meta" ${ISWEB ? raw('hidden') : ''}><span>${a.author}</span><span>${fmtTime(a.updated)}</span>${a.published ? '' : h`<span class="tag">草稿，學生看不到</span>`}${isT() ? h`<a href="#/t/article/${a.id}">編輯</a>` : ''}</p>${a.problem_id ? h`<a class="note-bar" href="#/p/${a.problem_id}">${icon('right')}<span>這篇在講「${a.problem}」，點這裡去做這題</span></a>` : ''}<article class="prose">${markdown(a.body)}</article></div>`.s;
   renderPics(el);
 };
 Views.tipRules = async () => { const d = await api('GET', 'articles'), a = d.items.find((x) => /輸入和輸出的規則/.test(x.title)); go(a ? '#/tip/' + a.id : '#/tips'); };

@@ -113,7 +113,7 @@ const Extra = (() => {
 
   Views.me = async (el) => {
     await loadBank(true); const st = Object.entries(S.bank.status).filter(([i]) => S.byId[i]), ok = st.filter(([, x]) => x.ok).sort((a, b) => b[1].at - a[1].at), tr = st.filter(([, x]) => !x.ok).sort((a, b) => b[1].t - a[1].t);
-    el.innerHTML = h`<div class="page"><div class="h-row"><h1>我的紀錄</h1><span class="acts"><button class="btn primary" id="td">今天的成果（截圖用）</button></span></div><p class="score"><b>${ok.length}</b> 題通過　<b>${tr.length}</b> 題練習中　<span class="muted">${S.me.name || '還沒填名字'}</span> <button class="linkbtn" id="nm">${S.me.name ? '改名字' : '填名字'}</button></p>
+    el.innerHTML = h`<div class="page"><div class="h-row"><h1>我的學習記錄</h1><span class="acts"><button class="btn primary" id="td">今天的成果（截圖用）</button></span></div><p class="score"><b>${ok.length}</b> 題通過　<b>${tr.length}</b> 題練習中　<span class="muted">${S.me.name || '還沒填名字'}</span> <button class="linkbtn" id="nm">${S.me.name ? '改名字' : '填名字'}</button></p>
       ${ok.length ? h`<section><h2>通過的題目</h2><ul class="rows">${ok.slice(0, 60).map(([i, x]) => h`<li><div><span class="pill ok">通過</span><b><a href="#/p/${i}">${S.byId[i].title}</a></b><span>${topicName(S.byId[i].topic)}</span><small>${ago(x.at)}</small><button class="btn sm" data-card="${i}">成績卡</button></div></li>`)}</ul></section>` : empty('還沒有通過的題目。', h`<a class="btn primary" href="#/">開始第一題</a>`)}
       ${tr.length ? h`<section><h2>還沒解開的題目</h2><ul class="rows">${tr.slice(0, 20).map(([i, x]) => h`<li><a href="#/p/${i}"><b>${S.byId[i].title}</b><span>最高 ${x.best || 0} 分・評分 ${x.n} 次</span><small>${ago(x.t)}</small></a><button class="btn sm" data-card="${i}">批改報告</button></li>`)}</ul></section>` : ''}
       <section><h2>各主題進度</h2>${pathGrid(level())}</section>
@@ -123,5 +123,32 @@ const Extra = (() => {
     $('#bk', el).onclick = () => download(`積木練習備份_${day(Date.now() / 1000).slice(0, 10).replace(/\//g, '-')}.json`, Local.backup(), 'application/json');
     $('#rs', el).onclick = () => busy(null, async () => { const f = await pickFile('.json'); if (f && await UI.confirm('這台電腦上原本的紀錄會被備份檔取代，要繼續嗎？', '讀取', true)) Local.restore(await f.text()); });
   };
-  return { draw, card, partial, keep, report };
+  /* 首頁卡片左上角的小積木圖示 */
+  const BLOCK = {
+    sc: '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 6a4 4 0 0 1 4-4h4l4 4h8l4-4h32a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H26l-4 4h-8l-4-4H6a4 4 0 0 1-4-4z"/></svg>',
+    bl: '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M12 2h48a2 2 0 0 1 2 2v32a2 2 0 0 1-2 2H12V26c-6 0-8-3-8-6s2-6 8-6z"/></svg>',
+  };
+  const home = async (el) => {
+    await loadBank();
+    const lv = level(), steps = Object.values(pathOf(lv)).flat(), P = S.bank.problems;
+    const sets = new Set(P.filter((p) => isRace(p)).map((p) => p.set_name)).size, ok = P.filter((p) => stat(p.id) === 'ok').length;
+    const CARDS = [
+      ['#/path', '學習路徑', `${lv}組 ${steps.filter((p) => stat(p.pid) === 'ok').length}／${steps.length} 步`],
+      ['#/bank', '練習題庫', `${P.length} 題`],
+      ['#/exams', '模擬測驗', `${sets} 份比賽試卷`],
+      ['#/me', '我的學習記錄', `已通過 ${ok} 題`],
+      ['#/tips', '知識庫', '技巧・考試・積木差異'],
+    ];
+    const recent = Object.entries(S.bank.status).filter(([id, x]) => !x.ok && S.byId[id]).sort((a, b) => b[1].t - a[1].t)[0];
+    el.innerHTML = h`<div class="page lvpick">
+      <div class="pick-cards">${CARDS.map(([u, n, x], i) => h`<a class="pick-card c${i}" href="${u}">${raw(BLOCK[i % 2 ? 'bl' : 'sc'])}<b>${n}</b><small>${x}</small><span class="go" aria-hidden="true">→</span></a>`)}</div>
+      ${recent ? h`<a class="note-bar" href="#/p/${recent[0]}">${icon('right')}<span>繼續上次的題目：${S.byId[recent[0]].title}</span></a>` : ''}
+      <p class="foot"><a href="#/about">資料來源</a></p></div>`.s;
+  };
+  /* 資料來源頁（內容在 tools/site_sources.py，產生網站時寫進 WEBDB.about） */
+  Views.about = async (el) => {
+    document.title = '資料來源｜' + SITE;
+    el.innerHTML = h`<div class="page read"><a class="back" href="#/">${icon('left')}回首頁</a><h1>資料來源</h1><article class="prose">${markdown(WEBDB.about || '')}</article></div>`.s;
+  };
+  return { draw, card, partial, keep, report, home };
 })();

@@ -11,7 +11,7 @@ const Local = (() => {
     for (;;) {
       try { localStorage.setItem(k, v); return; } catch (e) {
         const x = [...st.subs].reverse().find((s) => s.xml);
-        if (!x) throw fail('這台電腦的瀏覽器空間不夠，沒有存成功。請先到「我的紀錄」備份。', 507);
+        if (!x) throw fail('這台電腦的瀏覽器空間不夠，沒有存成功。請先到「我的學習記錄」備份。', 507);
         delete x.xml; const j = JSON.stringify(st); if (k === KEY) v = j; else try { localStorage.setItem(KEY, j); } catch (e2) { /* 下一輪再試 */ }
       }
     }
