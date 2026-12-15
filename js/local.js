@@ -22,7 +22,7 @@ const Local = (() => {
   function chunk(id) {
     const k = DB.where[id]; if (k == null) return Promise.reject(fail('找不到這一題'));
     return wait[k] = wait[k] || new Promise((ok, no) => {
-      const s = document.createElement('script'); s.src = `data/p${k}.js`; s.onload = ok;
+      const s = document.createElement('script'); s.src = `data/p${k}.js?v=${window.WEBVER || ''}`; s.onload = ok;
       s.onerror = () => { delete wait[k]; s.remove(); no(fail('題目檔案讀不進來。請確認 data 資料夾和 index.html 放在一起，再試一次。')); };
       document.head.append(s);
     });

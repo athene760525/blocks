@@ -207,3 +207,4 @@ a:not([class]),.back,.linkbtn,.h-row>a:not(.btn),.guest a,.links a,.way summary{
 .ptab .arr{font-size:.75rem;color:#94a3b8}.ptab th[aria-sort=ascending] .sortb,.ptab th[aria-sort=descending] .sortb{color:#3373cc}.ptab th[aria-sort=ascending] .arr,.ptab th[aria-sort=descending] .arr{color:#3373cc}
 /* 首頁下方的「資料來源」連結 */
 .lvpick .foot{margin:8px 0 0;font-size:.9rem}.lvpick .foot a{color:#64748b;text-decoration:none;border-bottom:1px dashed #94a3b8}.lvpick .foot a:hover{color:#3373cc;border-color:#3373cc}
+.lvpick .foot{text-align:center}
