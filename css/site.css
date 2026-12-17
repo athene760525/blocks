@@ -208,3 +208,24 @@ a:not([class]),.back,.linkbtn,.h-row>a:not(.btn),.guest a,.links a,.way summary{
 /* 首頁下方的「資料來源」連結 */
 .lvpick .foot{margin:8px 0 0;font-size:.9rem}.lvpick .foot a{color:#64748b;text-decoration:none;border-bottom:1px dashed #94a3b8}.lvpick .foot a:hover{color:#3373cc;border-color:#3373cc}
 .lvpick .foot{text-align:center}
+/* 首頁倒數（日期在 extra.js 的 EVENTS） */
+.countdown{display:flex;flex-wrap:wrap;align-items:center;gap:14px 28px;max-width:1014px;margin:0 auto 22px;padding:16px 22px;background:#fff;border:1px solid #d5dce6;border-left:5px solid #3373cc;border-radius:10px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+.cd-main{display:flex;flex-direction:column;gap:2px}.cd-main span{color:#475569}.cd-main b{color:#1e293b}
+.cd-main strong{font-size:1.3rem;color:#1e293b}.cd-main em{font-style:normal;font-size:2.4rem;font-weight:900;color:#3373cc;margin:0 2px;line-height:1.1}
+.countdown ul{list-style:none;margin:0 0 0 auto;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.9rem;color:#334155}
+.countdown li{display:flex;gap:10px;align-items:baseline}.countdown time{min-width:72px;font-weight:700;color:#3373cc}.countdown li small{color:#64748b}
+.lvpick .foot span{color:#cbd5e1;margin:0 8px}
+@media (max-width:700px){.countdown ul{margin-left:0}}
+/* 首頁動畫：倒數框和卡片依序浮上來、積木圖示輕輕「卡」一下、滑過卡片時積木跳起 */
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes snap{0%{transform:translateX(-14px);opacity:0}70%{transform:translateX(2px);opacity:1}100%{transform:none}}
+@keyframes hop{0%,100%{transform:none}40%{transform:translateY(-5px) rotate(-6deg)}70%{transform:translateY(1px)}}
+@keyframes pulse{0%,100%{box-shadow:0 1px 3px rgba(15,23,42,.06)}50%{box-shadow:0 0 0 4px rgba(51,115,204,.12)}}
+.lvpick .countdown{animation:rise .5s ease-out backwards,pulse 2.8s ease-in-out 1.2s 2}
+.lvpick .pick-card{animation:rise .5s ease-out backwards}.lvpick .pick-card svg{animation:snap .45s ease-out backwards}
+.lvpick .pick-card.c0,.lvpick .pick-card.c0 svg{animation-delay:.12s}.lvpick .pick-card.c1,.lvpick .pick-card.c1 svg{animation-delay:.2s}
+.lvpick .pick-card.c2,.lvpick .pick-card.c2 svg{animation-delay:.28s}.lvpick .pick-card.c3,.lvpick .pick-card.c3 svg{animation-delay:.36s}
+.lvpick .pick-card.c4,.lvpick .pick-card.c4 svg{animation-delay:.44s}
+.lvpick .pick-card svg{animation-duration:.45s;animation-fill-mode:backwards}.lvpick .pick-card:hover svg{animation:hop .5s ease-out}
+.lvpick .note-bar,.lvpick .foot{animation:rise .5s ease-out .55s backwards}
+@media (prefers-reduced-motion:reduce){.lvpick *,.lvpick .countdown,.lvpick .pick-card{animation:none!important}}

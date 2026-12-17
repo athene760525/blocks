@@ -128,6 +128,21 @@ const Extra = (() => {
     sc: '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M2 6a4 4 0 0 1 4-4h4l4 4h8l4-4h32a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H26l-4 4h-8l-4-4H6a4 4 0 0 1-4-4z"/></svg>',
     bl: '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M12 2h48a2 2 0 0 1 2 2v32a2 2 0 0 1-2 2H12V26c-6 0-8-3-8-6s2-6 8-6z"/></svg>',
   };
+  /* 首頁倒數：日期依「115學年度新北市市賽實施計畫」。換年度只要改這裡（main: 1 是大字倒數的那一項） */
+  const EVENTS = [
+    ['2026-12-30', '市賽報名截止（下午 5 點）'],
+    ['2027-02-11', '開放比賽練習平台（暫定）'],
+    ['2027-02-19', '新北市市賽', 1],
+    ['2027-04-17', '全國決賽（臺師大）'],
+  ];
+  const days = (d) => Math.round((new Date(d + 'T00:00') - new Date(new Date().toDateString())) / 864e5);
+  const countdown = () => {
+    const left = EVENTS.filter(([d]) => days(d) >= 0);
+    if (!left.length) return '';
+    const big = left.find((e) => e[2]) || left[0], n = days(big[0]), md = (d) => { const [y, m, dd] = d.split('-').map(Number); return `${y - 1911}/${m}/${dd}`; }; // 民國年/月/日
+    return h`<div class="countdown"><div class="cd-main"><span>距離 <b>${big[1]}</b>（${md(big[0])}）</span><strong>${n ? h`還有 <em data-n="${n}">${n}</em> 天` : '就是今天，加油！'}</strong></div>
+      <ul>${left.filter((e) => e !== big).map(([d, t]) => h`<li><time>${md(d)}</time>${t}<small>${days(d) ? `${days(d)} 天後` : '今天'}</small></li>`)}</ul></div>`;
+  };
   const home = async (el) => {
     await loadBank();
     const lv = level(), steps = Object.values(pathOf(lv)).flat(), P = S.bank.problems;
@@ -140,15 +155,24 @@ const Extra = (() => {
       ['#/tips', '知識庫', '技巧・考試・積木差異'],
     ];
     const recent = Object.entries(S.bank.status).filter(([id, x]) => !x.ok && S.byId[id]).sort((a, b) => b[1].t - a[1].t)[0];
-    el.innerHTML = h`<div class="page lvpick">
+    el.innerHTML = h`<div class="page lvpick">${countdown()}
       <div class="pick-cards">${CARDS.map(([u, n, x], i) => h`<a class="pick-card c${i}" href="${u}">${raw(BLOCK[i % 2 ? 'bl' : 'sc'])}<b>${n}</b><small>${x}</small><span class="go" aria-hidden="true">→</span></a>`)}</div>
       ${recent ? h`<a class="note-bar" href="#/p/${recent[0]}">${icon('right')}<span>繼續上次的題目：${S.byId[recent[0]].title}</span></a>` : ''}
-      <p class="foot"><a href="#/about">資料來源</a></p></div>`.s;
+      <p class="foot"><a href="#/guide">網站使用方法</a><span>｜</span><a href="#/about">資料來源</a></p></div>`.s;
+    // 動畫：倒數數字從 0 跳到實際天數（系統設定「減少動態效果」時不跑）
+    const em = $('.countdown em', el);
+    if (em && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const n = +em.dataset.n, t0 = performance.now(), T = 1100;
+      const tick = (t) => { const k = Math.min(1, (t - t0) / T); em.textContent = Math.round(n * (1 - Math.pow(1 - k, 3))); if (k < 1 && em.isConnected) requestAnimationFrame(tick); };
+      em.textContent = 0; requestAnimationFrame(tick);
+    }
   };
   /* 資料來源頁（內容在 tools/site_sources.py，產生網站時寫進 WEBDB.about） */
-  Views.about = async (el) => {
-    document.title = '資料來源｜' + SITE;
-    el.innerHTML = h`<div class="page read"><a class="back" href="#/">${icon('left')}回首頁</a><h1>資料來源</h1><article class="prose">${markdown(WEBDB.about || '')}</article></div>`.s;
+  const doc = (title, md) => async (el) => {
+    document.title = title + '｜' + SITE;
+    el.innerHTML = h`<div class="page read"><a class="back" href="#/">${icon('left')}回首頁</a><h1>${title}</h1><article class="prose">${markdown(md || '')}</article></div>`.s;
   };
+  Views.about = (el) => doc('資料來源', WEBDB.about)(el);
+  Views.guide = (el) => doc('網站使用方法', WEBDB.guide)(el); // 內容在 tools/site_sources.py 的 GUIDE
   return { draw, card, partial, keep, report, home };
 })();

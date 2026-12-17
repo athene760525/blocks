@@ -1,7 +1,7 @@
 /* 路由、導覽列、登入 */
 'use strict';
 const ROUTES = [
-  [/^\/$/, 'home'], [/^\/path$/, 'path'], [/^\/bank$/, 'bank'], [/^\/p\/(\d+)$/, 'problem'], [/^\/exams$/, 'exams'], [/^\/exam\/(\d+)$/, 'exam'], [/^\/tips$/, 'tips'], [/^\/tip\/(\d+)$/, 'tip'], [/^\/tip-rules$/, 'tipRules'], [/^\/about$/, 'about'], [/^\/me$/, 'me'], [/^\/login$/, 'login'], [/^\/setup$/, 'setup'],
+  [/^\/$/, 'home'], [/^\/path$/, 'path'], [/^\/bank$/, 'bank'], [/^\/p\/(\d+)$/, 'problem'], [/^\/exams$/, 'exams'], [/^\/exam\/(\d+)$/, 'exam'], [/^\/tips$/, 'tips'], [/^\/tip\/(\d+)$/, 'tip'], [/^\/tip-rules$/, 'tipRules'], [/^\/about$/, 'about'], [/^\/guide$/, 'guide'], [/^\/me$/, 'me'], [/^\/login$/, 'login'], [/^\/setup$/, 'setup'],
   [/^\/t$/, 'tHome', 1], [/^\/t\/queue$/, 'tQueue', 1], [/^\/t\/review\/(\d+)$/, 'tReview', 1], [/^\/t\/classes$/, 'tClasses', 1], [/^\/t\/class\/(\d+)$/, 'tClass', 1], [/^\/t\/problems$/, 'tProblems', 1], [/^\/t\/problem\/(\d+|new)$/, 'tProblem', 1], [/^\/t\/exams$/, 'tExams', 1], [/^\/t\/exam\/(\d+)$/, 'tExam', 1], [/^\/t\/exam-edit\/(\d+|new)$/, 'tExamEdit', 1], [/^\/t\/article\/(\d+|new)$/, 'tArticle', 1], [/^\/t\/account$/, 'tAccount', 1],
 ];
 const NAV_S = [['#/', '今天'], ['#/path', '學習路徑'], ['#/bank', '題庫'], ['#/exams', '測驗'], ['#/tips', '解題技巧']];
