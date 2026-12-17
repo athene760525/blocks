@@ -124,7 +124,7 @@ Views.problem = async (el, q, id) => {
   const ds = ['scratch', 'blockly'].map((s) => [s, pickDraft(p, s)]).filter((x) => x[1]).sort((a, b) => b[1].t - a[1].t); const style = ds[0] ? ds[0][0] : prefStyle();
   const g = p.guide, HN = [['note', '要特別注意什麼'], ['rules', '把規則拆開'], ['data', '需要記住哪些資料'], ['key', '解題關鍵'], ['flow', '解題流程'], ['mistakes', '常見錯誤']].filter(([k]) => g[k] && g[k].length);
   const think = (g.think || []).filter((x) => Array.isArray(x)), hints = [...(HN.length > 2 ? [] : think.map((x) => [x[0].replace(/^[①-④]\s*/, ''), [x[1]]])), ...HN.map(([k, t]) => [t, g[k]])];
-  const un = p.reviews.filter((r) => !r.seen).length, tabs = [['q', '題目'], ['hint', '提示'], ['fb', '老師回饋'], ['ans', '解說']]; if (ISWEB) tabs.splice(0, 4, ['q', '說明'], ['run', '自行測試'], ['res', '評分'], ['log', '評分紀錄'], ['hint', '提示'], ['ans', '解說'], ['ext', '延伸學習']); let tab = q.tab || 'q', opened = 0, lastSub = p.subs[0] || null;
+  const un = p.reviews.filter((r) => !r.seen).length, tabs = [['q', '題目'], ['hint', '提示'], ['fb', '老師回饋'], ['ans', '解說']]; if (ISWEB) tabs.splice(0, 4, ['q', '說明'], ['run', '自行測試'], ['res', '評分'], ['log', '評分紀錄'], ['note', '我的筆記'], ['hint', '提示'], ['ans', '解說'], ['ext', '延伸學習']); let tab = q.tab || 'q', opened = 0, lastSub = p.subs[0] || null;
   el.innerHTML = h`<div class="solve"><aside class="side"><div class="s-head"><a class="back" href="#/bank?set=${encodeURIComponent(p.set_name)}&lv=${p.level === '共同' ? '' : p.level}">${icon('left')}${p.set_name}</a><h1>${p.title}</h1><p class="meta">${ISWEB ? h`<span class="pts"></span>` : ''}${starsOf(p.stars)}<span>${topicName(p.topic)}</span>${isT() ? h`<a href="#/t/problem/${p.id}">編輯題目</a>` : ''}</p></div>
     <div class="tabs" role="tablist">${tabs.map(([k, t]) => h`<button role="tab" data-t="${k}">${t}${k === 'fb' && un ? h`<span class="badge">${un}</span>` : ''}</button>`)}</div><div class="s-body" tabindex="0"></div>${ISWEB ? h`<div class="s-dock" hidden></div>` : ''}</aside>
     <button class="side-toggle" aria-label="收起或展開題目">${icon('left')}</button><main class="work"></main></div>`.s;
@@ -152,7 +152,7 @@ Views.problem = async (el, q, id) => {
     const bar = document.createElement('div'); bar.className = 'after ' + (ok ? 'ok' : 'no');
     const peers = S.bank.problems.filter((x) => x.topic === p.topic && x.level === p.level && x.id !== p.id && stat(x.id) !== 'ok'); const nx = peers.sort((a, b) => Math.abs(a.stars - p.stars) - Math.abs(b.stars - p.stars) || Math.abs(a.id - p.id) - Math.abs(b.id - p.id))[0];
     if (ok && ISWEB) bar.innerHTML = h`<b>100 分！${r.total} 組測資都對</b><button class="btn sm primary" data-x="card">成績卡（截圖用）</button><button class="btn sm" data-x="ans">${p.ways > 1 ? `看 ${p.ways} 種解法` : '看解說'}</button><button class="btn sm" data-x="ext">延伸學習</button>${nx ? h`<a class="btn sm" href="#/p/${nx.id}">下一題：${nx.title}</a>` : ''}`.s;
-    else if (ISWEB) bar.innerHTML = h`<b>${Math.floor(r.passed * 100 / r.total)} 分，通過 ${r.passed}／${r.total} 組</b><button class="btn sm" data-x="hint">${icon('bulb')}看提示</button><button class="btn sm" data-x="rep">批改報告（截圖用）</button>${Extra.report(Local.state.rep[p.id])}`.s;
+    else if (ISWEB) bar.innerHTML = h`<b>${Math.floor(r.passed * 100 / r.total)} 分，通過 ${r.passed}／${r.total} 組</b><button class="btn sm" data-x="hint">${icon('bulb')}看提示</button><button class="btn sm" data-x="note">寫下遇到的問題</button><button class="btn sm" data-x="rep">批改報告（截圖用）</button>${Extra.report(Local.state.rep[p.id], true)}`.s;
     else bar.innerHTML = h`<b>${ok ? `全部通過！${r.total} 組測資都對` : `${ISWEB ? `${Math.floor(r.passed * 100 / r.total)} 分，` : ''}通過 ${r.passed}／${r.total} 組`}</b>${ok ? h`${p.ways && S.me ? h`<button class="btn sm" data-x="ans">${p.ways > 1 ? `看 ${p.ways} 種解法` : '看解說'}</button>` : ''}${nx ? h`<a class="btn sm primary" href="#/p/${nx.id}">同類型下一題：${nx.title}</a>` : ''}` : h`<button class="btn sm" data-x="hint">${icon('bulb')}看提示</button>`}${S.me && !isT() && !ISWEB ? h`<button class="btn sm" data-x="ask">${icon('ask')}請老師看看</button>` : ''}`.s;
     const o = $('.after', el); o && o.remove(); $('.d-tabs', el).after(bar);
     if (ok && r.style === 'scratch') Ways.desk(r.xml, p.tests).then((d) => {
@@ -160,7 +160,7 @@ Views.problem = async (el, q, id) => {
       x.innerHTML = (d.ok ? h`桌面版 Scratch 也會得到一樣的答案。<button class="linkbtn" data-x="sb3">存成 .sb3</button>` : h`<b>到桌面版會不一樣：</b>第 ${d.i + 1} 組測資，桌面版會說出「${d.got.slice(0, 6).join('、') || '沒有輸出'}」，應該是「${d.want.slice(0, 6).join('、')}」。${d.why}`).s; bar.append(x);
     }, () => {});
   }
-  on(el, 'click', '.after [data-x]', (e, t) => { if (t.dataset.x === 'ask') askTeacher(); else if (t.dataset.x === 'card') busy(t, () => Extra.card(p)); else if (t.dataset.x === 'rep') busy(t, () => Extra.partial(p)); else if (t.dataset.x === 'sb3') Ways.saveSb3(bench.xml(), p.title); else { el.firstElementChild.classList.remove('noside'); show(t.dataset.x); } });
+  on(el, 'click', '.after [data-x]', (e, t) => { if (t.dataset.x === 'ask') askTeacher(); else if (t.dataset.x === 'card') busy(t, () => Extra.card(p)); else if (t.dataset.x === 'rep') busy(t, () => Extra.partial(p)); else if (t.dataset.x === 'sb3') Ways.saveSb3(bench.xml(), p.title); else if (t.dataset.x === 'see') { el.firstElementChild.classList.remove('noside'); show('res'); const d = $(`.s-dock [data-r="${t.dataset.r}"]`, el); d && d.click(); } else { el.firstElementChild.classList.remove('noside'); show(t.dataset.x); } });
   async function askTeacher() {
     if (!S.me) return UI.toast('登入後才能請老師看', 'bad');
     if (!CB.count(bench.ws)) return UI.toast('先拼一些積木，老師才知道你想到哪裡', 'bad');
@@ -178,6 +178,7 @@ Views.problem = async (el, q, id) => {
       ${p.articles.length ? h`<h3>老師的解說文章</h3><ul class="links">${p.articles.map((a) => h`<li><a href="#/tip/${a.id}">${a.title}</a></li>`)}</ul>` : ''}</div>`.s;
     if (t === 'fb') drawFb();
     if (t === 'ext') await Extra.draw(body, { p, bench });
+    if (t === 'note') Extra.notes(body, p, show);
     if (t === 'ans') await drawAns();
   }
   function drawFb() {

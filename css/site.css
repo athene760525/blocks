@@ -229,3 +229,11 @@ a:not([class]),.back,.linkbtn,.h-row>a:not(.btn),.guest a,.links a,.way summary{
 .lvpick .pick-card svg{animation-duration:.45s;animation-fill-mode:backwards}.lvpick .pick-card:hover svg{animation:hop .5s ease-out}
 .lvpick .note-bar,.lvpick .foot{animation:rise .5s ease-out .55s backwards}
 @media (prefers-reduced-motion:reduce){.lvpick *,.lvpick .countdown,.lvpick .pick-card{animation:none!important}}
+/* 解題頁：批改報告的實際例子、「我的筆記」分頁 */
+.rep .probs li .ex{margin:4px 0 2px;padding:6px 10px;background:#fff7ed;border-left:3px solid #d98a1c;border-radius:4px;font-size:.9rem;color:#7c2d12}
+.rep .probs li .linkbtn{font-size:.85rem}
+.mynote .nb{display:flex;flex-direction:column;gap:4px;margin:0 0 16px}.mynote .nb b{font-size:1rem;color:#1e293b}.mynote .nb small{color:#64748b;font-size:.85rem}
+.mynote textarea{width:100%;box-sizing:border-box;font:inherit;font-size:.95rem;line-height:1.6;padding:10px 12px;border:1px solid #d5dce6;border-radius:8px;resize:vertical;background:#fff}
+.mynote textarea:focus{outline:none;border-color:#3373cc;box-shadow:0 0 0 3px rgba(51,115,204,.15)}
+.mynote .nb-last{margin:0 0 18px;padding:12px 14px;border:1px solid #f1c48b;background:#fff7ed;border-radius:8px}.mynote .nb-last p{margin:0 0 6px}
+.mynote .nb-last ol{margin:0 0 10px;padding-left:1.3em}.mynote .nb-last small{color:#9a3412;margin-left:8px}

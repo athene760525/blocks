@@ -60,10 +60,19 @@ const Extra = (() => {
     const r = await UI.form('你的座號或暱稱', [{ k: 'n', label: '會顯示在成績卡上', value: S.me.name, required: 1, ph: '例如：12 號、小明' }], '好了', '只存在這台電腦，不會傳出去。'); if (!r || !r.n.trim()) return false;
     Local.setName(r.n); await refreshMe(); return true;
   }
+  /** 一組錯的測資，找出第一個不一樣的地方 */
+  function example(v, i) {
+    const e = { t: i, inp: (v.inputs || []).slice(0, 8), more: (v.inputs || []).length > 8 };
+    if (v.skipped || v.error || !v.outs) return e;
+    const k = Math.max(0, [...Array(Math.max(v.outs.length, v.want.length)).keys()].findIndex((j) => v.outs[j] !== v.want[j]));
+    return { ...e, k, got: v.outs[k], want: v.want[k] };
+  }
+  const q = (s) => `「${s === '' ? '空白' : s}」`;
+  const exText = (e) => e.k == null ? '' : e.got == null ? `第 ${e.k + 1} 個輸出你沒有印出來，應該是${q(e.want)}。` : e.want == null ? `你多印了第 ${e.k + 1} 個輸出${q(e.got)}，正確答案到這裡就結束了。` : `第 ${e.k + 1} 個輸出你印的是${q(e.got)}，正確是${q(e.want)}。`;
   /** 評分後整理批改報告：錯在哪裡、還差什麼才能 100 分 */
   function keep(p, r) {
     const R = r.results, g = new Map(), bad = R.map((v, i) => [v, i + 1]).filter(([v]) => !v.ok), tips = [];
-    for (const [v, i] of bad) { const w = v.why || '答案不一樣。', k = w.replace(/\d+/g, '#'); if (!g.has(k)) g.set(k, { why: w, ts: [] }); const x = g.get(k); if (x.why !== w) x.like = 1; x.ts.push(v.note ? `${i}（${v.note}）` : String(i)); } // 同一類的錯誤放在一起
+    for (const [v, i] of bad) { const w = v.why || '答案不一樣。', k = w.replace(/\d+/g, '#'); if (!g.has(k)) g.set(k, { why: w, ts: [] }); const x = g.get(k); if (x.why !== w) x.like = 1; x.ts.push(v.note ? `${i}（${v.note}）` : String(i)); if (!x.ex) x.ex = example(v, i); } // 同一類的錯誤放在一起
     if (bad.length) {
       const real = R.filter((v) => !v.skipped && !v.error), o = real.map((v) => v.outs.join(';'));
       if (!R[0].ok) tips.push('範例（測資 1）還沒對。先在「自行測試」用題目裡的範例跑到對，再按評分。');
@@ -72,15 +81,39 @@ const Extra = (() => {
       if (bad.some(([v]) => v.skipped)) tips.push('有一組停不下來，後面的測資都沒跑。先修好停不下來的問題。');
     }
     const s = Local.state.status[p.id] || {};
-    Local.state.rep[p.id] = { passed: r.passed, total: r.total, at: Math.floor(Date.now() / 1000), n: s.n || 0, style: r.style, xml: r.passed < r.total ? r.xml : '', items: [...g.values()].map((x) => ({ why: x.like ? x.why + '其他組也是類似的問題。' : x.why, ts: x.ts })), tips };
+    Local.state.rep[p.id] = { passed: r.passed, total: r.total, at: Math.floor(Date.now() / 1000), n: s.n || 0, style: r.style, xml: r.passed < r.total ? r.xml : '', items: [...g.values()].map((x) => ({ why: x.like ? x.why + '其他組也是類似的問題。' : x.why, ts: x.ts, ex: x.ex })), tips };
     try { Local.save(); } catch (e) { /* 空間不足時只是沒存報告 */ }
   }
   /** 批改報告的內容（評分頁和成績卡共用） */
-  function report(x) {
+  function report(x, live) {
     if (!x || x.passed === x.total) return '';
-    return h`<div class="rep"><p class="goal"><b>要拿 100 分：</b>${x.total} 組測資都要對，還差 ${x.total - x.passed} 組。</p>
+    return h`<div class="rep"><p class="goal"><b>要拿 100 分：</b>${x.total} 組測資都要對，還差 ${x.total - x.passed} 組。下面是 <b>${x.items.length} 個要修的地方</b>，從第 1 個開始改。</p>
       ${x.tips.length ? h`<ul class="tips">${x.tips.map((t) => h`<li>${t}</li>`)}</ul>` : ''}
-      <ol class="probs">${x.items.map((it) => h`<li><b>${it.why}</b><small>測資 ${it.ts.join('、')}</small></li>`)}</ol></div>`;
+      <ol class="probs">${x.items.map((it) => h`<li><b>${it.why}</b><small>出現在測資 ${it.ts.join('、')}</small>
+        ${it.ex && it.ex.k != null ? h`<p class="ex">例如測資 ${it.ex.t}：輸入 ${it.ex.inp.length ? it.ex.inp.join('、') + (it.ex.more ? '…' : '') : '（沒有輸入）'}，${exText(it.ex)}</p>` : ''}
+        ${live && it.ex ? h`<button class="linkbtn" data-x="see" data-r="${it.ex.t - 1}">看測資 ${it.ex.t} 的完整比對</button>` : ''}</li>`)}</ol></div>`;
+  }
+  /** 「我的筆記」分頁：解題思路、思考脈絡、遇到的問題點（存在 Local.state.note，跟著備份檔走） */
+  const NOTE = [
+    ['', '1. 解題思路', '題目要我做什麼？輸入是什麼、要輸出什麼？我打算用什麼方法？', 4],
+    ['f', '2. 思考脈絡', '一步一步寫：先……再……最後……。用了哪些變數、清單、迴圈？為什麼？', 6],
+    ['q', '3. 遇到的問題點', '哪一組測資錯了？我猜原因是什麼？試了哪些方法？最後怎麼解決？', 6],
+  ];
+  function notes(body, p, show) {
+    const N = Local.state.note, x = Local.state.rep[p.id], bad = x && x.passed < x.total;
+    body.innerHTML = h`<div class="prose mynote"><p class="muted">把想法寫下來，卡住時比較容易找到問題，也方便老師幫你。打字就會自動存在這台電腦。</p>
+      ${bad ? h`<div class="nb-last"><p><b>上次評分 ${Math.floor(x.passed * 100 / x.total)} 分</b>（${day(x.at)}），還有這些問題：</p><ol>${x.items.map((it) => h`<li>${it.why}<small>測資 ${it.ts.join('、')}</small></li>`)}</ol>
+        <button class="btn sm" data-add>把這些問題加進「遇到的問題點」</button></div>` : ''}
+      ${NOTE.map(([k, t, ph, r]) => h`<label class="nb"><b>${t}</b><small>${ph}</small><textarea data-k="${k}" rows="${r}" maxlength="1000">${N[p.id + k] || ''}</textarea></label>`)}
+      <p class="muted">「解題思路」會印在成績卡上，「遇到的問題點」會印在批改報告上，截圖交作業時老師就看得到。</p></div>`.s;
+    const save = (k, v) => { N[p.id + k] = v; try { Local.save(); } catch (er) { UI.toast(er.message, 'bad'); } };
+    $$('textarea', body).forEach((t) => { t.oninput = () => save(t.dataset.k, t.value); });
+    const add = $('[data-add]', body);
+    if (add) add.onclick = () => {
+      const t = $('textarea[data-k="q"]', body);
+      const s = `【${day(x.at)} 第 ${x.n} 次評分，${Math.floor(x.passed * 100 / x.total)} 分】\n${x.items.map((it) => `・${it.why}（測資 ${it.ts.join('、')}）${it.ex && it.ex.k != null ? `例如測資 ${it.ex.t}：${exText(it.ex)}` : ''}`).join('\n')}\n我覺得原因是：\n我試著這樣改：\n`;
+      t.value = (t.value ? t.value.replace(/\s*$/, '\n\n') : '') + s; save('q', t.value); t.focus(); t.setSelectionRange(t.value.length, t.value.length); UI.toast('加進去了，接著寫下你的想法');
+    };
   }
   /** 一題的成績卡：一個畫面就截得完 */
   async function card(p) {
@@ -90,7 +123,7 @@ const Extra = (() => {
     let n = 0; if (sub.xml) { const ws = CB.headless(sub.style, sub.xml); n = CB.count(ws); ws.dispose(); }
     const m = UI.modal('成績卡', h`<div class="rcard"><div class="rc-h"><span class="rc-ok">${icon('check')}</span><div><b>${p.title}</b><small>${p.set_name}・${topicName(p.topic)}</small></div>${starsOf(p.stars)}</div>
       <dl><div><dt>姓名</dt><dd>${S.me.name}</dd></div><div><dt>分數</dt><dd>100 分（${sub.passed}／${sub.total} 組全對）</dd></div><div><dt>通過時間</dt><dd>${day(sub.created)}</dd></div><div><dt>第一次通過</dt><dd>第 ${s.try} 次評分</dd></div><div><dt>版本</dt><dd>${styleName(sub.style)}${n ? `・${n} 塊積木` : ''}</dd></div><div><dt>解說</dt><dd>${peeked(p.id, s.at)}</dd></div></dl>
-      ${sub.xml ? h`<div class="pic"></div>` : ''}<label>我的想法（會一起截進圖裡）<textarea rows="2" maxlength="120" placeholder="我用什麼方法？哪裡卡住、後來怎麼解決？">${Local.state.note[p.id] || ''}</textarea></label></div>`, { wide: 1, foot: foot() });
+      ${sub.xml ? h`<div class="pic"></div>` : ''}<label>我的解題思路（和「我的筆記」同一份，會一起截進圖裡）<textarea rows="3" maxlength="1000" placeholder="我用什麼方法？哪裡卡住、後來怎麼解決？">${Local.state.note[p.id] || ''}</textarea></label></div>`, { wide: 1, foot: foot() });
     if (sub.xml) CB.picture($('.pic', m.el), sub.xml, { maxH: 230 });
     $('textarea', m.el).oninput = (e) => { Local.state.note[p.id] = e.target.value; try { Local.save(); } catch (er) { UI.toast(er.message, 'bad'); } };
   }
@@ -100,7 +133,7 @@ const Extra = (() => {
     const x = Local.state.rep[p.id], k = p.id + 'q'; if (!x || x.passed === x.total) return UI.toast('再按一次評分，就會產生批改報告', 'bad');
     const m = UI.modal('批改報告', h`<div class="rcard"><div class="rc-h"><span class="rc-ok no">${Math.floor(x.passed * 100 / x.total)}</span><div><b>${p.title}</b><small>${p.set_name}・${topicName(p.topic)}</small></div>${starsOf(p.stars)}</div>
       <dl><div><dt>姓名</dt><dd>${S.me.name}</dd></div><div><dt>這次分數</dt><dd>${Math.floor(x.passed * 100 / x.total)} 分（${x.passed}／${x.total} 組）</dd></div><div><dt>評分時間</dt><dd>${day(x.at)}</dd></div><div><dt>評分次數</dt><dd>第 ${x.n} 次</dd></div><div><dt>最高分</dt><dd>${s.best || 0} 分</dd></div><div><dt>版本</dt><dd>${styleName(x.style)}</dd></div></dl>
-      ${report(x)}${x.xml ? h`<div class="pic"></div>` : ''}<label>我卡在哪裡（會一起截進圖裡）<textarea rows="2" maxlength="120" placeholder="我試過什麼？想問老師什麼？">${Local.state.note[k] || ''}</textarea></label></div>`, { wide: 1, foot: foot() });
+      ${report(x)}${x.xml ? h`<div class="pic"></div>` : ''}<label>遇到的問題點（和「我的筆記」同一份，會一起截進圖裡）<textarea rows="3" maxlength="1000" placeholder="我試過什麼？想問老師什麼？">${Local.state.note[k] || ''}</textarea></label></div>`, { wide: 1, foot: foot() });
     if (x.xml) CB.picture($('.pic', m.el), x.xml, { maxH: 170 });
     $('textarea', m.el).oninput = (e) => { Local.state.note[k] = e.target.value; try { Local.save(); } catch (er) { UI.toast(er.message, 'bad'); } };
   }
@@ -174,5 +207,5 @@ const Extra = (() => {
   };
   Views.about = (el) => doc('資料來源', WEBDB.about)(el);
   Views.guide = (el) => doc('網站使用方法', WEBDB.guide)(el); // 內容在 tools/site_sources.py 的 GUIDE
-  return { draw, card, partial, keep, report, home };
+  return { draw, card, partial, keep, report, home, notes };
 })();
