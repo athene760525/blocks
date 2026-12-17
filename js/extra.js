@@ -121,7 +121,7 @@ const Extra = (() => {
     const s = Local.state.status[p.id], sub = Local.state.subs.find((x) => x.problem_id === p.id && x.passed === x.total); if (!s) return UI.toast('評分過才有成績卡', 'bad');
     if (!s.ok || !sub) return partial(p);
     let n = 0; if (sub.xml) { const ws = CB.headless(sub.style, sub.xml); n = CB.count(ws); ws.dispose(); }
-    const m = UI.modal('成績卡', h`<div class="rcard"><div class="rc-h"><span class="rc-ok">${icon('check')}</span><div><b>${p.title}</b><small>${p.set_name}・${topicName(p.topic)}</small></div>${starsOf(p.stars)}</div>
+    const m = UI.modal('成績卡', h`<div class="rcard">${stamp(p)}<div class="rc-h"><span class="rc-ok">${icon('check')}</span><div><b>${p.title}</b><small>${p.set_name}・${topicName(p.topic)}</small></div>${starsOf(p.stars)}</div>
       <dl><div><dt>姓名</dt><dd>${S.me.name}</dd></div><div><dt>分數</dt><dd>100 分（${sub.passed}／${sub.total} 組全對）</dd></div><div><dt>通過時間</dt><dd>${day(sub.created)}</dd></div><div><dt>第一次通過</dt><dd>第 ${s.try} 次評分</dd></div><div><dt>版本</dt><dd>${styleName(sub.style)}${n ? `・${n} 塊積木` : ''}</dd></div><div><dt>解說</dt><dd>${peeked(p.id, s.at)}</dd></div></dl>
       ${sub.xml ? h`<div class="pic"></div>` : ''}<label>我的解題思路（和「我的筆記」同一份，會一起截進圖裡）<textarea rows="3" maxlength="1000" placeholder="我用什麼方法？哪裡卡住、後來怎麼解決？">${Local.state.note[p.id] || ''}</textarea></label></div>`, { wide: 1, foot: foot() });
     if (sub.xml) CB.picture($('.pic', m.el), sub.xml, { maxH: 230 });
@@ -131,24 +131,51 @@ const Extra = (() => {
   async function partial(p) {
     if (!await askName()) return; const s = Local.state.status[p.id] || {};
     const x = Local.state.rep[p.id], k = p.id + 'q'; if (!x || x.passed === x.total) return UI.toast('再按一次評分，就會產生批改報告', 'bad');
-    const m = UI.modal('批改報告', h`<div class="rcard"><div class="rc-h"><span class="rc-ok no">${Math.floor(x.passed * 100 / x.total)}</span><div><b>${p.title}</b><small>${p.set_name}・${topicName(p.topic)}</small></div>${starsOf(p.stars)}</div>
+    const m = UI.modal('批改報告', h`<div class="rcard">${stamp(p)}<div class="rc-h"><span class="rc-ok no">${Math.floor(x.passed * 100 / x.total)}</span><div><b>${p.title}</b><small>${p.set_name}・${topicName(p.topic)}</small></div>${starsOf(p.stars)}</div>
       <dl><div><dt>姓名</dt><dd>${S.me.name}</dd></div><div><dt>這次分數</dt><dd>${Math.floor(x.passed * 100 / x.total)} 分（${x.passed}／${x.total} 組）</dd></div><div><dt>評分時間</dt><dd>${day(x.at)}</dd></div><div><dt>評分次數</dt><dd>第 ${x.n} 次</dd></div><div><dt>最高分</dt><dd>${s.best || 0} 分</dd></div><div><dt>版本</dt><dd>${styleName(x.style)}</dd></div></dl>
       ${report(x)}${x.xml ? h`<div class="pic"></div>` : ''}<label>遇到的問題點（和「我的筆記」同一份，會一起截進圖裡）<textarea rows="3" maxlength="1000" placeholder="我試過什麼？想問老師什麼？">${Local.state.note[k] || ''}</textarea></label></div>`, { wide: 1, foot: foot() });
     if (x.xml) CB.picture($('.pic', m.el), x.xml, { maxH: 170 });
     $('textarea', m.el).oninput = (e) => { Local.state.note[k] = e.target.value; try { Local.save(); } catch (er) { UI.toast(er.message, 'bad'); } };
   }
-  /** 今天完成了哪些題目 */
+  /** 截圖上方的戳記：截圖當下的年月日、星期、時間和題目，不必靠檔名辨認 */
+  const stamp = (p) => { const d = new Date(), z = (x) => String(x).padStart(2, '0'); return h`<div class="stamp"><span>${d.getFullYear()}/${z(d.getMonth() + 1)}/${z(d.getDate())}（${'日一二三四五六'[d.getDay()]}）${z(d.getHours())}:${z(d.getMinutes())}</span><b>${p.title}</b><span>${S.me.name || ''}</span></div>`; };
+  /** 一題的三段筆記（唯讀，給截圖和學習記錄用） */
+  const noteView = (id, empty) => h`<div class="nview">${NOTE.map(([k, t]) => { const v = (Local.state.note[id + k] || '').trim(); return v || empty ? h`<section><b>${t}</b>${v ? h`<p>${v}</p>` : h`<p class="muted">（還沒寫）</p>`}</section>` : ''; })}</div>`;
+  const hasNote = (id) => NOTE.some(([k]) => (Local.state.note[id + k] || '').trim());
+  /** 今天的成果：一題一頁，每頁有評分、積木和筆記，一頁截一張圖 */
   async function today() {
-    if (!await askName()) return; const d0 = new Date(); d0.setHours(0, 0, 0, 0); const ps = Object.entries(Local.state.status).filter(([i, s]) => s.ok && s.at >= d0 / 1000 && S.byId[i]).sort((a, b) => a[1].at - b[1].at), tr = Object.entries(Local.state.status).filter(([i, s]) => !s.ok && s.t >= d0 / 1000 && S.byId[i]).sort((a, b) => a[1].t - b[1].t);
-    UI.modal('今天的成果', h`<div class="rcard"><div class="rc-h"><div><b>${S.me.name}</b><small>${day(Date.now() / 1000)}</small></div><span><b>${ps.length}</b> 題第一次通過</span></div>${ps.length ? h`<table class="grid"><tr><th>題目</th><th>主題</th><th>通過時間</th><th>評分次數</th><th>解說</th></tr>${ps.map(([i, s]) => h`<tr><td>${S.byId[i].title}</td><td>${topicName(S.byId[i].topic)}</td><td>${day(s.at).slice(11)}</td><td>${s.try}</td><td>${peeked(i, s.at)}</td></tr>`)}</table>` : h`<p class="muted">今天還沒有新通過的題目。</p>`}
-      ${tr.length ? h`<h3>還沒到 100 分</h3><table class="grid"><tr><th>題目</th><th>最高分</th><th>評分次數</th><th>主要問題</th></tr>${tr.map(([i, s]) => { const x = Local.state.rep[i]; return h`<tr><td>${S.byId[i].title}</td><td>${s.best || 0}</td><td>${s.n}</td><td>${x && x.items[0] ? x.items[0].why : ''}</td></tr>`; })}</table>` : ''}</div>`, { wide: 1, foot: foot() });
+    if (!await askName()) return; const d0 = new Date(); d0.setHours(0, 0, 0, 0); const T = d0 / 1000, ST = Local.state.status;
+    const ok = Object.entries(ST).filter(([i, s]) => s.ok && s.at >= T && S.byId[i]).sort((a, b) => a[1].at - b[1].at);
+    const tr = Object.entries(ST).filter(([i, s]) => !s.ok && s.t >= T && S.byId[i]).sort((a, b) => a[1].t - b[1].t);
+    const list = [...ok, ...tr];
+    if (!list.length) return UI.modal('今天的成果', h`<p class="muted">今天還沒有評分過的題目。做完一題按「評分」，這裡就會出現。</p>`, { foot: h`<button class="btn" data-x>關閉</button>` });
+    let k = 0;
+    const m = UI.modal('今天的成果', h`<div class="tday"></div>`, { wide: 1, foot: h`<span class="muted grow">一頁截一張圖：按 Win＋Shift＋S</span><button class="btn" data-go="-1">上一題</button><button class="btn primary" data-go="1">下一題</button><button class="btn" data-x>關閉</button>` });
+    const draw = () => {
+      const [i, s] = list[k], p = S.byId[i], pass = !!s.ok, x = Local.state.rep[i];
+      const sub = pass ? Local.state.subs.find((v) => v.problem_id === +i && v.passed === v.total && v.xml) : null, xml = pass ? sub && sub.xml : x && x.xml;
+      const score = pass ? 100 : s.best || 0;
+      $('.tday', m.el).innerHTML = h`<div class="rcard">${stamp(p)}
+        <div class="td-top"><span>今天的成果：通過 ${ok.length} 題・練習中 ${tr.length} 題</span><span class="pg">第 ${k + 1}／${list.length} 題</span></div>
+        <div class="rc-h"><span class="rc-ok ${pass ? '' : 'no'}">${pass ? icon('check') : score}</span><div><b>${p.title}</b><small>${p.set_name}・${topicName(p.topic)}</small></div>${starsOf(p.stars)}</div>
+        <dl><div><dt>分數</dt><dd>${score} 分${x && !pass ? `（${x.passed}／${x.total} 組）` : pass ? '（全部測資都對）' : ''}</dd></div><div><dt>${pass ? '通過時間' : '最近評分'}</dt><dd>${day(pass ? s.at : s.t).slice(11)}</dd></div><div><dt>評分次數</dt><dd>${s.n || 0} 次${pass ? `（第 ${s.try} 次通過）` : ''}</dd></div><div><dt>解說</dt><dd>${pass ? peeked(i, s.at) : '還不能看'}</dd></div></dl>
+        ${!pass && x && x.items.length ? h`<div class="td-bad"><b>還沒對的地方</b><ol>${x.items.map((it) => h`<li>${it.why}<small>測資 ${it.ts.join('、')}</small>${it.ex && it.ex.k != null ? h`<br><span class="ex">例如測資 ${it.ex.t}：${exText(it.ex)}</span>` : ''}</li>`)}</ol></div>` : ''}
+        <div class="td-two"><div class="td-blk"><b>我的積木${xml ? '' : '（沒有存到）'}</b>${xml ? h`<div class="pic"></div>` : ''}</div>${noteView(i, 1)}</div></div>`.s;
+      if (xml) CB.picture($('.pic', m.el), xml, { maxH: 260 });
+      $('[data-go="-1"]', m.el).disabled = k === 0; $('[data-go="1"]', m.el).disabled = k === list.length - 1;
+    };
+    on(m.el, 'click', '[data-go]', (e, t) => { k = Math.max(0, Math.min(list.length - 1, k + +t.dataset.go)); draw(); });
+    draw();
   }
 
   Views.me = async (el) => {
     await loadBank(true); const st = Object.entries(S.bank.status).filter(([i]) => S.byId[i]), ok = st.filter(([, x]) => x.ok).sort((a, b) => b[1].at - a[1].at), tr = st.filter(([, x]) => !x.ok).sort((a, b) => b[1].t - a[1].t);
+    const notes_ = [...new Set(Object.keys(Local.state.note).map((k) => k.replace(/[a-z]$/, '')))].filter((i) => S.byId[i] && hasNote(i)).map((i) => [i, S.bank.status[i] || {}]).sort((a, b) => (b[1].t || 0) - (a[1].t || 0));
     el.innerHTML = h`<div class="page"><div class="h-row"><h1>我的學習記錄</h1><span class="acts"><button class="btn primary" id="td">今天的成果（截圖用）</button></span></div><p class="score"><b>${ok.length}</b> 題通過　<b>${tr.length}</b> 題練習中　<span class="muted">${S.me.name || '還沒填名字'}</span> <button class="linkbtn" id="nm">${S.me.name ? '改名字' : '填名字'}</button></p>
       ${ok.length ? h`<section><h2>通過的題目</h2><ul class="rows">${ok.slice(0, 60).map(([i, x]) => h`<li><div><span class="pill ok">通過</span><b><a href="#/p/${i}">${S.byId[i].title}</a></b><span>${topicName(S.byId[i].topic)}</span><small>${ago(x.at)}</small><button class="btn sm" data-card="${i}">成績卡</button></div></li>`)}</ul></section>` : empty('還沒有通過的題目。', h`<a class="btn primary" href="#/">開始第一題</a>`)}
       ${tr.length ? h`<section><h2>還沒解開的題目</h2><ul class="rows">${tr.slice(0, 20).map(([i, x]) => h`<li><a href="#/p/${i}"><b>${S.byId[i].title}</b><span>最高 ${x.best || 0} 分・評分 ${x.n} 次</span><small>${ago(x.t)}</small></a><button class="btn sm" data-card="${i}">批改報告</button></li>`)}</ul></section>` : ''}
+      ${notes_.length ? h`<section><h2>我的解題筆記</h2><p class="intro">每一題寫過的解題思路、思考脈絡和遇到的問題點，點題目名稱可以展開。</p>
+        <div class="nlist">${notes_.map(([i, x]) => h`<details><summary><span class="pill ${x.ok ? 'ok' : 'no'}">${x.ok ? '通過' : `${x.best || 0} 分`}</span><b>${S.byId[i].title}</b><small>${topicName(S.byId[i].topic)}・評分 ${x.n || 0} 次</small><a class="btn sm" href="#/p/${i}?tab=note">繼續寫</a></summary>${noteView(i)}</details>`)}</div></section>` : ''}
       <section><h2>各主題進度</h2>${pathGrid(level())}</section>
       <section><h2>換電腦或備份</h2><p class="intro">紀錄只存在這台電腦的這個瀏覽器。清除瀏覽資料，或學校電腦重開還原後就會不見，所以下課前先存一份。</p><p><button class="btn" id="bk">存成備份檔</button> <button class="btn" id="rs">讀取備份檔</button></p></section></div>`.s;
     on($('.page', el), 'click', '[data-card]', (e, t) => busy(t, () => card(S.byId[t.dataset.card])));

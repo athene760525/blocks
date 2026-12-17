@@ -237,3 +237,16 @@ a:not([class]),.back,.linkbtn,.h-row>a:not(.btn),.guest a,.links a,.way summary{
 .mynote textarea:focus{outline:none;border-color:#3373cc;box-shadow:0 0 0 3px rgba(51,115,204,.15)}
 .mynote .nb-last{margin:0 0 18px;padding:12px 14px;border:1px solid #f1c48b;background:#fff7ed;border-radius:8px}.mynote .nb-last p{margin:0 0 6px}
 .mynote .nb-last ol{margin:0 0 10px;padding-left:1.3em}.mynote .nb-last small{color:#9a3412;margin-left:8px}
+/* 截圖戳記：年月日時間＋題目 */
+.rcard .stamp{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:0 0 12px;padding:7px 12px;background:#1e293b;color:#fff;border-radius:6px;font-size:.92rem}
+.rcard .stamp span:first-child{font-family:Consolas,monospace;font-weight:700;color:#fde68a}.rcard .stamp b{font-size:1rem}.rcard .stamp span:last-child{margin-left:auto;color:#cbd5e1}
+/* 今天的成果：一題一頁 */
+.tday .td-top{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding:0 0 10px;margin:0 0 12px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:.9rem}.tday .td-top b{font-size:1.05rem;color:#1e293b}.tday .td-top .pg{margin-left:auto;font-weight:700;color:#3373cc}
+.tday .td-bad{margin:10px 0;padding:10px 14px;background:#fff7ed;border:1px solid #f1c48b;border-radius:8px;font-size:.9rem}.tday .td-bad ol{margin:6px 0 0;padding-left:1.3em}.tday .td-bad small{color:#9a3412;margin-left:8px}.tday .td-bad .ex{color:#7c2d12}
+.tday .td-two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;margin-top:10px}.tday .td-blk{border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;background:#fbfcfe}.tday .td-blk>b{display:block;font-size:.9rem;margin-bottom:4px}
+@media(max-width:760px){.tday .td-two{grid-template-columns:1fr}}
+/* 筆記（唯讀） */
+.nview{display:flex;flex-direction:column;gap:8px}.nview section{border:1px solid #e2e8f0;border-radius:8px;padding:8px 12px;background:#fff}.nview b{font-size:.9rem;color:#3373cc}.nview p{margin:4px 0 0;white-space:pre-wrap;font-size:.92rem;line-height:1.6}
+/* 學習記錄：解題筆記清單 */
+.nlist details{border:1px solid #d5dce6;border-radius:8px;background:#fff;margin:0 0 8px}.nlist summary{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer}.nlist summary small{color:#64748b}.nlist summary .btn{margin-left:auto}
+.nlist details[open] summary{border-bottom:1px solid #e2e8f0}.nlist details .nview{padding:10px 14px}
